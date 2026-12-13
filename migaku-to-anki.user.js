@@ -1869,8 +1869,6 @@ const ExportProcessor = {
 
 // UI setup - all the CSS and modal stuff
 const UI = {
-  memoryMenuObserver: null,
-
   setNativeSkin: () => {
     const useNative = true;
     const backdrop = Utils.safeGetElement("mgkModalBackdrop");
@@ -1891,6 +1889,39 @@ const UI = {
     const styles = document.createElement("style");
     styles.id = "mgkexporterStyles";
     styles.innerHTML = `
+      #mgkFab {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: #493283;
+        color: #cb72ff;
+        cursor: pointer;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+        transition: transform 0.2s ease, background 0.2s ease;
+      }
+
+      #mgkFab:hover {
+        background: #6041a6;
+        transform: scale(1.08);
+      }
+
+      #mgkFab:focus-visible {
+        outline: 2px solid #cb72ff;
+        outline-offset: 4px;
+      }
+
+      #mgkFab:active { transform: scale(0.95); }
+      #mgkFab svg { width: 26px; height: 26px; }
+
       :root {
         --primary-bg: rgba(255, 255, 255, 0.08);
         --secondary-bg: rgba(255, 255, 255, 0.12);
@@ -2728,64 +2759,6 @@ const UI = {
         line-height: 1;
       }
 
-      /* ── Tutorial overlay ── */
-      #mgkTutorialOverlay {
-        position: fixed;
-        inset: 0;
-        z-index: 99997;
-        pointer-events: none;
-      }
-
-      #mgkTutorialSpotlight {
-        position: fixed;
-        z-index: 2147483660;
-        border-radius: 12px;
-        box-shadow: 0 0 0 9999px rgba(0,0,0,0.72);
-        pointer-events: none;
-        transition: left 0.3s ease, top 0.3s ease, width 0.3s ease, height 0.3s ease, opacity 0.2s ease;
-      }
-
-      #mgkTutorialTooltip {
-        position: fixed;
-        z-index: 2147483661;
-        width: 280px;
-        background: rgba(22, 26, 40, 0.98);
-        border: 1px solid rgba(255,255,255,0.14);
-        border-radius: 14px;
-        padding: 16px 18px;
-        color: rgba(255,255,255,0.9);
-        font-size: 0.9rem;
-        line-height: 1.55;
-        pointer-events: all;
-        box-shadow: 0 12px 40px rgba(0,0,0,0.55);
-        transition: left 0.3s ease, top 0.3s ease;
-      }
-
-      .mgk-tut-footer {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-top: 12px;
-      }
-
-      .mgk-tut-step {
-        color: rgba(255,255,255,0.38);
-        font-size: 0.75rem;
-        margin-right: auto;
-      }
-
-      .mgk-tut-skip {
-        background: transparent;
-        border: none;
-        color: rgba(255,255,255,0.4);
-        font-size: 0.78rem;
-        cursor: pointer;
-        padding: 0;
-        text-decoration: underline;
-      }
-
-      .mgk-tut-skip:hover { color: rgba(255,255,255,0.7); }
-
       .mgk-modal.mgk-native-skin .mgk-subtitle {
         color: rgba(255, 255, 255, 0.5);
         white-space: nowrap;
@@ -2797,58 +2770,21 @@ const UI = {
     document.head.appendChild(styles);
   },
 
-  injectExportIntoMemoryPlusMenu: () => {
-    const actionSheet = document.querySelector(
-      ".UiPopover.-visible .UiActionSheet.-desktop",
-    );
-    if (!actionSheet) return false;
-    if (actionSheet.querySelector("#mgkExportToAnkiAction")) return true;
+  createExportButton: () => {
+    if (document.getElementById(CONFIG.FAB_ID)) return;
 
-    const sampleItem = actionSheet.querySelector(".UiActionSheet__item");
-    const li = document.createElement("li");
-    li.className = "UiActionSheet__item";
-    if (sampleItem && sampleItem.style.borderBottomWidth) {
-      li.style.borderBottomWidth = sampleItem.style.borderBottomWidth;
-    }
-
-    li.innerHTML = `
-      <button type="button" id="mgkExportToAnkiAction" class="UiActionSheet__button UiActionSheet__action" aria-label="Export to Anki">
-        <div class="UiIcon UiActionSheet__icon" style="width: 24px;"><div class="UiIcon__inner"><div class="UiSvg UiIcon__svg" name="Anki" gradient="false" spin="false"><div class="UiSvg__inner">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" role="img">
+    const button = document.createElement("button");
+    button.id = CONFIG.FAB_ID;
+    button.type = "button";
+    button.title = "Export to Anki";
+    button.setAttribute("aria-label", button.title);
+    button.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="currentColor" fill-rule="evenodd" d="M19.61 3.573c-.265-1.984-2.793-2.662-4.014-1.076l-.38.493-.611-.112c-1.969-.362-3.395 1.834-2.263 3.485l.351.513-.296.547c-.952 1.76.695 3.795 2.615 3.229l.597-.176.429.45c1.38 1.45 3.823.512 3.879-1.488l.017-.622.561-.269c1.805-.864 1.668-3.478-.217-4.149l-.587-.209zm-2.4.926.104.777c.062.465.378.856.82 1.013l.74.263-.708.339a1.25 1.25 0 0 0-.71 1.093l-.022.784-.54-.568a1.25 1.25 0 0 0-1.26-.338l-.752.222.373-.69a1.25 1.25 0 0 0-.068-1.301l-.443-.648.771.142a1.25 1.25 0 0 0 1.217-.467zM10.092 10.048c-1.015-1.725-3.608-1.365-4.115.571l-.513 1.955-1.973.437c-1.954.432-2.414 3.01-.73 4.09l1.702 1.092-.194 2.012c-.193 1.992 2.116 3.225 3.665 1.957l1.563-1.28 1.854.806c1.835.799 3.721-1.016 2.994-2.88l-.735-1.884 1.34-1.513c1.326-1.499.183-3.854-1.815-3.738l-2.018.117zm-1.85 1.786 1.108 1.882c.238.404.682.641 1.15.614l2.18-.126-1.448 1.635a1.25 1.25 0 0 0-.229 1.283l.794 2.034-2.002-.872a1.25 1.25 0 0 0-1.29.18l-1.69 1.383.21-2.174a1.25 1.25 0 0 0-.57-1.172l-1.837-1.18 2.132-.471c.458-.101.82-.45.939-.903z" clip-rule="evenodd"></path>
           </svg>
-        </div></div></div></div>
-        <div class="UiActionSheet__item__textContainer"><span class="UiTypo UiTypo__body -emphasis UiActionSheet__item__text">Export to Anki</span></div>
-      </button>
     `;
-
-    actionSheet.appendChild(li);
-
-    const exportBtn = li.querySelector("#mgkExportToAnkiAction");
-    Utils.safeAddListener(exportBtn, "click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      UI.showMainModal();
-
-      const popover = exportBtn.closest(".UiPopover");
-      if (popover) popover.classList.remove("-visible");
-    });
-
-    return true;
-  },
-
-  ensureMemoryPlusIntegration: () => {
-    if (UI.memoryMenuObserver) return;
-
-    UI.memoryMenuObserver = new MutationObserver(() => {
-      UI.injectExportIntoMemoryPlusMenu();
-    });
-
-    UI.memoryMenuObserver.observe(document.body, {
-      childList: true,
-      subtree: true,
-    });
-    UI.injectExportIntoMemoryPlusMenu();
+    Utils.safeAddListener(button, "click", UI.showMainModal);
+    document.body.appendChild(button);
   },
 
   createMainUI: () => {
@@ -2862,7 +2798,7 @@ const UI = {
       UI.createExportModal();
     }
 
-    UI.ensureMemoryPlusIntegration();
+    UI.createExportButton();
   },
 
   createExportModal: () => {
@@ -3385,29 +3321,7 @@ const UI = {
   },
 
   destroyUI: () => {
-    const fab = Utils.safeGetElement(CONFIG.FAB_ID);
-    const fabMenu = Utils.safeGetElement("mgkFabMenu");
-    const exportAction = Utils.safeGetElement("mgkExportToAnkiAction");
-
-    if (fab && fab.parentNode) {
-      fab.parentNode.removeChild(fab);
-    }
-    if (fabMenu && fabMenu.parentNode) {
-      fabMenu.parentNode.removeChild(fabMenu);
-    }
-
-    if (
-      exportAction &&
-      exportAction.parentNode &&
-      exportAction.parentNode.parentNode
-    ) {
-      exportAction.parentNode.parentNode.removeChild(exportAction.parentNode);
-    }
-
-    if (UI.memoryMenuObserver) {
-      UI.memoryMenuObserver.disconnect();
-      UI.memoryMenuObserver = null;
-    }
+    document.getElementById(CONFIG.FAB_ID)?.remove();
   },
 };
 
@@ -3452,226 +3366,6 @@ function setupRouteListener() {
 }
 
 // Main init function
-// ── Tutorial ──────────────────────────────────────────────────────────────────
-const TutorialManager = {
-  _step: 0,
-  _pendingTimer: null,
-  _rafId: null,
-
-  STEPS: [
-    {
-      sel: 'button.HomePlusButton__button, button[aria-label="ID:HomePlusButton.open"]',
-      text: "Welcome! First, click the <strong>+ button</strong> in the bottom-right to open the Memory menu.",
-      pos: "top",
-      advance: "click",
-    },
-    {
-      sel: "#mgkExportToAnkiAction",
-      text: "Now click <strong>Export to Anki</strong> in the menu.",
-      pos: "left",
-      advance: "click",
-    },
-    {
-      sel: "#mgkDeckSection",
-      text: "Select a <strong>deck</strong> from the list to export.",
-      pos: "right",
-      advance: "child",
-      childSel: ".mgk-list-inner-item",
-    },
-    {
-      sel: "#mgkExportDeckBtn",
-      text: "Click <strong>Export selected decks</strong> to generate your Anki .apkg file.",
-      pos: "top",
-      advance: "click",
-    },
-    {
-      sel: "label:has(#mgkSimpleMode) .mgk-toggle-track",
-      text: "You can toggle between <strong>Simple</strong> and <strong>Advanced</strong> mode here for more export options.",
-      pos: "bottom",
-      advance: "gotit",
-    },
-  ],
-
-  maybeStart() {
-    if (Storage.loadSettings().tutorialDone) return;
-    setTimeout(() => TutorialManager.start(), 1200);
-  },
-
-  start() {
-    TutorialManager._step = 0;
-    if (!document.getElementById("mgkTutorialOverlay")) {
-      const ov = document.createElement("div");
-      ov.id = "mgkTutorialOverlay";
-      const sp = document.createElement("div");
-      sp.id = "mgkTutorialSpotlight";
-      const tt = document.createElement("div");
-      tt.id = "mgkTutorialTooltip";
-      document.body.append(ov, sp, tt);
-    }
-    TutorialManager._goToStep(0);
-  },
-
-  _goToStep(n) {
-    clearTimeout(TutorialManager._pendingTimer);
-    // Hide spotlight during transition so it doesn't shadow popover/modal
-    const sp = document.getElementById("mgkTutorialSpotlight");
-    if (sp) sp.style.opacity = "0";
-    const step = TutorialManager.STEPS[n];
-    if (!step) {
-      TutorialManager.finish();
-      return;
-    }
-
-    const tryAttach = () => {
-      const el = document.querySelector(step.sel);
-      if (!el) {
-        TutorialManager._pendingTimer = setTimeout(tryAttach, 350);
-        return;
-      }
-      // Re-show spotlight now that target is found
-      const sp2 = document.getElementById("mgkTutorialSpotlight");
-      if (sp2) sp2.style.opacity = "1";
-      TutorialManager._attach(el, step, n);
-    };
-    tryAttach();
-  },
-
-  _resizeObserver: null,
-
-  _updateSpotlight(el, pad) {
-    const sp = document.getElementById("mgkTutorialSpotlight");
-    if (!sp) return;
-    const rect = el.getBoundingClientRect();
-    sp.style.left = `${rect.left - pad}px`;
-    sp.style.top = `${rect.top - pad}px`;
-    sp.style.width = `${rect.width + pad * 2}px`;
-    sp.style.height = `${rect.height + pad * 2}px`;
-  },
-
-  _attach(el, step, n) {
-    const total = TutorialManager.STEPS.length;
-    const pad = 10;
-    const rect = el.getBoundingClientRect();
-
-    // Stop any previous observer
-    if (TutorialManager._resizeObserver) {
-      TutorialManager._resizeObserver.disconnect();
-      TutorialManager._resizeObserver = null;
-    }
-
-    // Position spotlight + keep it live as element resizes
-    TutorialManager._updateSpotlight(el, pad);
-    TutorialManager._resizeObserver = new ResizeObserver(() =>
-      TutorialManager._updateSpotlight(el, pad),
-    );
-    TutorialManager._resizeObserver.observe(el);
-    // Also poll with rAF for position changes (scroll / modal slide-in)
-    let rafId;
-    const trackPos = () => {
-      if (!document.getElementById("mgkTutorialSpotlight")) return;
-      TutorialManager._updateSpotlight(el, pad);
-      rafId = requestAnimationFrame(trackPos);
-    };
-    rafId = requestAnimationFrame(trackPos);
-    // Store rafId for cleanup
-    TutorialManager._rafId = rafId;
-
-    // Lift target above overlay
-    const prevZ = el.style.zIndex;
-    const prevPos = el.style.position;
-    if (!el.style.position || el.style.position === "static")
-      el.style.position = "relative";
-    el.style.zIndex = "100000";
-
-    // Build tooltip
-    const tt = document.getElementById("mgkTutorialTooltip");
-    if (!tt) return;
-    const isGotIt = step.advance === "gotit";
-    tt.innerHTML = `
-      <div>${step.text}</div>
-      <div class="mgk-tut-footer">
-        <span class="mgk-tut-step">${n + 1} / ${total}</span>
-        <button class="mgk-tut-skip">Skip tutorial</button>
-        ${isGotIt ? '<button class="UiButton -gradient mgk-tut-gotit">Got it</button>' : ""}
-      </div>`;
-
-    // Position tooltip
-    const ttW = 280,
-      ttH = 120,
-      vp = 10;
-    let L, T;
-    if (step.pos === "top") {
-      L = rect.left + rect.width / 2 - ttW / 2;
-      T = rect.top - ttH - 14;
-    } else if (step.pos === "bottom") {
-      L = rect.left + rect.width / 2 - ttW / 2;
-      T = rect.bottom + 14;
-    } else if (step.pos === "left") {
-      L = rect.left - ttW - 14;
-      T = rect.top + rect.height / 2 - ttH / 2;
-    } else {
-      L = rect.right + 14;
-      T = rect.top + rect.height / 2 - ttH / 2;
-    }
-    L = Math.max(vp, Math.min(L, window.innerWidth - ttW - vp));
-    T = Math.max(vp, Math.min(T, window.innerHeight - ttH - vp));
-    tt.style.left = `${L}px`;
-    tt.style.top = `${T}px`;
-
-    // Restore element styles helper
-    const restore = () => {
-      el.style.zIndex = prevZ;
-      el.style.position = prevPos;
-      if (TutorialManager._resizeObserver) {
-        TutorialManager._resizeObserver.disconnect();
-        TutorialManager._resizeObserver = null;
-      }
-      cancelAnimationFrame(TutorialManager._rafId);
-    };
-
-    // Wire skip
-    tt.querySelector(".mgk-tut-skip").onclick = () => TutorialManager.finish();
-
-    // Wire advance
-    if (isGotIt) {
-      tt.querySelector(".mgk-tut-gotit").onclick = () => {
-        restore();
-        TutorialManager.finish();
-      };
-    } else if (step.advance === "child") {
-      // Listen for a click on any matching child (deck items added dynamically)
-      const onChildClick = (e) => {
-        if (e.target.closest(step.childSel)) {
-          el.removeEventListener("click", onChildClick);
-          restore();
-          setTimeout(() => TutorialManager._goToStep(n + 1), 350);
-        }
-      };
-      el.addEventListener("click", onChildClick);
-    } else {
-      const onElClick = () => {
-        el.removeEventListener("click", onElClick);
-        restore();
-        setTimeout(() => TutorialManager._goToStep(n + 1), 350);
-      };
-      el.addEventListener("click", onElClick);
-    }
-  },
-
-  finish() {
-    clearTimeout(TutorialManager._pendingTimer);
-    cancelAnimationFrame(TutorialManager._rafId);
-    if (TutorialManager._resizeObserver) {
-      TutorialManager._resizeObserver.disconnect();
-      TutorialManager._resizeObserver = null;
-    }
-    Storage.saveSettings({ tutorialDone: true });
-    document.getElementById("mgkTutorialOverlay")?.remove();
-    document.getElementById("mgkTutorialSpotlight")?.remove();
-    document.getElementById("mgkTutorialTooltip")?.remove();
-  },
-};
-
 let globalSqlDbHandle = null;
 
 async function initializeMigakuExporter() {
@@ -3905,7 +3599,6 @@ async function initializeMigakuExporter() {
 
     Utils.setStatus("Migaku Exporter loaded successfully!", "#10b981");
     Utils.log("Initialization complete");
-    TutorialManager.maybeStart();
   } catch (error) {
     console.error("[MGK] Initialization failed:", error);
     Utils.setStatus(
@@ -3942,7 +3635,6 @@ window.migakuExporterV3 = {
   UI,
   MappingModal,
   DeckProtection,
-  TutorialManager,
   initializeMigakuExporter,
   CONFIG,
 };
@@ -3954,9 +3646,6 @@ window.migakuExporterV3 = {
   });
 
   window.migakuExporter = window.migakuExporterV3;
-
-  // Start the memory + menu observer immediately, no need to wait for DB
-  UI.ensureMemoryPlusIntegration();
 
   let recoveryAttempts = 0;
   const maxRecoveryAttempts = 30;
