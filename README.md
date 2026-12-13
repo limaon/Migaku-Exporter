@@ -37,7 +37,7 @@ Original repository: https://github.com/SirOlaf/migaku-anki-exporter/
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) (Chrome/Edge) or [Violentmonkey](https://violentmonkey.github.io/) (Firefox/Chromium).
 2. Add the userscript:
-   - Copy the contents of `Javascript.js` into a new userscript in your manager.
+   - Copy the contents of `migaku-to-anki.user.js` into a new userscript in your manager.
 3. Visit `https://study.migaku.com/` and wait for the site to fully load.
 
 ---
