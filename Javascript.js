@@ -132,7 +132,7 @@ const Utils = {
         var r = (Math.random() * 16) | 0;
         var v = c === "x" ? r : (r & 0x3) | 0x8;
         return v.toString(16);
-      }
+      },
     );
   },
 
@@ -151,7 +151,7 @@ const Storage = {
   saveSettings: (obj) => {
     try {
       let current = JSON.parse(
-        localStorage.getItem(CONFIG.SETTINGS_STORAGE_KEY) || "{}"
+        localStorage.getItem(CONFIG.SETTINGS_STORAGE_KEY) || "{}",
       );
       let merged = { ...current, ...obj };
       localStorage.setItem(CONFIG.SETTINGS_STORAGE_KEY, JSON.stringify(merged));
@@ -162,7 +162,7 @@ const Storage = {
 
   loadSettings: () => {
     return JSON.parse(
-      localStorage.getItem(CONFIG.SETTINGS_STORAGE_KEY) || "{}"
+      localStorage.getItem(CONFIG.SETTINGS_STORAGE_KEY) || "{}",
     );
   },
 
@@ -173,7 +173,7 @@ const Storage = {
   loadMappings: () => {
     try {
       return JSON.parse(
-        localStorage.getItem(CONFIG.MAPPING_STORAGE_KEY) || "{}"
+        localStorage.getItem(CONFIG.MAPPING_STORAGE_KEY) || "{}",
       );
     } catch (e) {
       return {};
@@ -194,7 +194,7 @@ const Progress = {
   ensureUI: () => {
     if (document.getElementById("mgkProgressContainer")) return;
     const container = Utils.safeGetElement(CONFIG.MODAL_ID)?.querySelector(
-      ".mgk-controls"
+      ".mgk-controls",
     );
     if (!container) return;
 
@@ -325,7 +325,7 @@ const FirebaseAuth = {
     var info = rows[0].value;
     var tokenResp = await FirebaseAuth.exchangeRefreshToken(
       info.apiKey,
-      info.stsTokenManager.refreshToken
+      info.stsTokenManager.refreshToken,
     );
     var expiresAt = Date.now() + (Number(tokenResp.expires_in) - 5) * 1000;
     return { token: tokenResp.access_token, expiresAt };
@@ -406,7 +406,7 @@ const DatabaseOps = {
   listDecks(db) {
     return DatabaseOps.runQueryToObjects(
       db,
-      "SELECT id, lang, name, del FROM deck;"
+      "SELECT id, lang, name, del FROM deck;",
     );
   },
 
@@ -414,14 +414,14 @@ const DatabaseOps = {
     return DatabaseOps.runQueryToObjects(
       db,
       "SELECT id, mod, del, cardTypeId, created, primaryField, secondaryField, fields, words, due, interval, factor, lastReview, reviewCount, passCount, failCount, suspended FROM card WHERE deckId=?",
-      [deckId]
+      [deckId],
     );
   },
 
   listReviewHistory(db) {
     return DatabaseOps.runQueryToObjects(
       db,
-      "SELECT id, mod, del, day, interval, factor, cardId, duration, type, lapseIndex FROM review"
+      "SELECT id, mod, del, day, interval, factor, cardId, duration, type, lapseIndex FROM review",
     );
   },
 
@@ -429,14 +429,14 @@ const DatabaseOps = {
     return DatabaseOps.runQueryToObjects(
       db,
       "SELECT dictForm, secondary, partOfSpeech, language, mod, serverMod, del, knownStatus, hasCard, tracked FROM WordList WHERE language=?",
-      [lang]
+      [lang],
     );
   },
 
   readCardTypes(db) {
     var rows = DatabaseOps.runQueryToObjects(
       db,
-      "SELECT id, del, lang, name, config FROM card_type"
+      "SELECT id, del, lang, name, config FROM card_type",
     );
     var map = new Map();
 
@@ -473,7 +473,7 @@ const DatabaseOps = {
             ...card,
             deckName: deck.name,
             deckLang: deck.lang,
-          }))
+          })),
         );
       }
 
@@ -616,7 +616,7 @@ const AnkiBuilder = {
     for (const ct of usedCardTypes) {
       mapping.set(
         ct.id,
-        Number(String(Date.now()).slice(0, 10) + String(ct.id))
+        Number(String(Date.now()).slice(0, 10) + String(ct.id)),
       );
     }
 
@@ -817,7 +817,7 @@ const AnkiBuilder = {
     }
 
     Utils.log(
-      `fillRevlogTable: ${reviews.length} reviews → ${uniqueReviews.length} unique`
+      `fillRevlogTable: ${reviews.length} reviews → ${uniqueReviews.length} unique`,
     );
     var insertedByType = { 0: 0, 1: 0, 2: 0 };
 
@@ -865,1797 +865,8 @@ const AnkiBuilder = {
       Utils.log(`Fixed ${reviewIdCounter} duplicate review IDs`);
     }
     Utils.log(
-      `Revlog insert - New(0): ${insertedByType[0]}, Fail(1): ${insertedByType[1]}, Pass(2): ${insertedByType[2]}`
+      `Revlog insert - New(0): ${insertedByType[0]}, Fail(1): ${insertedByType[1]}, Pass(2): ${insertedByType[2]}`,
     );
-  },
-};
-
-// GPT chat feature
-const MigakuGPT = {
-  isOpen: false,
-  chatHistory: [],
-  currentDragData: null,
-  currentResizeData: null,
-  approvedResources: null,
-
-  init: () => {
-    MigakuGPT.injectStyles();
-    MigakuGPT.createChatWindow();
-    MigakuGPT.loadApprovedResources();
-  },
-
-  loadApprovedResources: async () => {
-    try {
-      const response = await fetch(
-        "https://raw.githubusercontent.com/wa-ra-ki/Migaku-Exporter/main/Approved-Links/japanese_videos_batch.json"
-      );
-      if (response.ok) {
-        MigakuGPT.approvedResources = await response.json();
-        Utils.log("Loaded approved resources for MigakuGPT");
-      }
-    } catch (error) {
-      Utils.log("Could not load approved resources:", error);
-    }
-  },
-
-  injectStyles: () => {
-    if (document.getElementById("mgkChatStyles")) return;
-
-    const styles = document.createElement("style");
-    styles.id = "mgkChatStyles";
-    styles.textContent = `
-      .mgk-chat-modal {
-        position: fixed;
-        top: 10%;
-        right: 20px;
-        width: 420px;
-        height: 650px;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 20px;
-        backdrop-filter: blur(20px) saturate(180%);
-        box-shadow:
-          0 25px 50px rgba(0, 0, 0, 0.15),
-          0 8px 32px rgba(0, 0, 0, 0.1),
-          inset 0 1px 0 rgba(255, 255, 255, 0.2);
-        display: none;
-        flex-direction: column;
-        z-index: 2147483647;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-        overflow: hidden;
-        min-width: 320px;
-        min-height: 400px;
-        transition: all 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
-      }
-
-      .mgk-chat-header {
-        padding: 18px 22px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        cursor: move;
-        background: rgba(255, 255, 255, 0.05);
-        backdrop-filter: blur(15px);
-        border-radius: 20px 20px 0 0;
-      }
-
-      .mgk-chat-title {
-        font-weight: 600;
-        color: #4f46e5;
-        font-size: 1.1rem;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .mgk-chat-controls {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-      }
-
-      .mgk-chat-btn {
-        background: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        color: rgba(255, 255, 255, 0.9);
-        padding: 6px 12px;
-        border-radius: 8px;
-        font-size: 0.8rem;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        backdrop-filter: blur(10px);
-      }
-
-      .mgk-chat-btn:hover {
-        background: rgba(255, 255, 255, 0.15);
-        border-color: rgba(255, 255, 255, 0.25);
-        transform: translateY(-1px);
-      }
-
-      .mgk-chat-messages {
-        flex: 1;
-        padding: 16px;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        background: rgba(255, 255, 255, 0.02);
-      }
-
-      .mgk-chat-messages::-webkit-scrollbar {
-        width: 4px;
-      }
-
-      .mgk-chat-messages::-webkit-scrollbar-track {
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 10px;
-      }
-
-      .mgk-chat-messages::-webkit-scrollbar-thumb {
-        background: linear-gradient(180deg, #4f46e5, #06b6d4);
-        border-radius: 10px;
-      }
-
-      .mgk-chat-message {
-        max-width: 85%;
-        padding: 12px 16px;
-        border-radius: 16px;
-        font-size: 0.85rem;
-        line-height: 1.5;
-        animation: slideInMessage 0.3s ease;
-        position: relative;
-        white-space: pre-wrap;
-        backdrop-filter: blur(15px);
-      }
-
-      .mgk-chat-message.user {
-        align-self: flex-end;
-        background: rgba(79, 70, 229, 0.15);
-        border: 1px solid rgba(79, 70, 229, 0.25);
-        color: white;
-        border-bottom-right-radius: 6px;
-      }
-
-      .mgk-chat-message.assistant {
-        align-self: flex-start;
-        background: rgba(255, 255, 255, 0.08);
-        color: rgba(255, 255, 255, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-bottom-left-radius: 6px;
-      }
-
-      .mgk-chat-message h3,
-      .mgk-chat-message h4 {
-        margin: 0 0 8px 0;
-        color: #4f46e5;
-        font-weight: 600;
-        font-size: 0.95rem;
-      }
-
-      .mgk-chat-message a {
-        color: #06b6d4;
-        text-decoration: none;
-        border-bottom: 1px dotted rgba(6, 182, 212, 0.4);
-      }
-
-      .mgk-chat-message a:hover {
-        border-bottom: 1px solid #06b6d4;
-      }
-
-      .mgk-yt-video {
-        margin: 12px 0;
-        border-radius: 12px;
-        overflow: hidden;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        backdrop-filter: blur(15px);
-        transition: all 0.3s ease;
-      }
-
-      .mgk-yt-thumbnail {
-        position: relative;
-        height: 200px;
-        cursor: pointer;
-        overflow: hidden;
-        background: linear-gradient(135deg, rgba(79, 70, 229, 0.1), rgba(6, 182, 212, 0.1));
-      }
-
-      .mgk-yt-thumbnail:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
-      }
-
-      .mgk-yt-thumbnail img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transition: transform 0.3s ease;
-      }
-
-      .mgk-yt-thumbnail:hover img {
-        transform: scale(1.05);
-      }
-
-      .mgk-yt-overlay {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0, 0, 0, 0.4);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        opacity: 0;
-        transition: opacity 0.3s ease;
-      }
-
-      .mgk-yt-thumbnail:hover .mgk-yt-overlay {
-        opacity: 1;
-      }
-
-      .mgk-yt-play {
-        width: 60px;
-        height: 60px;
-        background: rgba(255, 255, 255, 0.95);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        color: #4f46e5;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-        transition: all 0.3s ease;
-      }
-
-      .mgk-yt-thumbnail:hover .mgk-yt-play {
-        background: linear-gradient(135deg, #4f46e5, #06b6d4);
-        color: white;
-        transform: scale(1.1);
-      }
-
-      .mgk-yt-info {
-        padding: 12px 16px;
-        background: rgba(255, 255, 255, 0.04);
-      }
-
-      .mgk-yt-title {
-        font-weight: 500;
-        color: rgba(255, 255, 255, 0.9);
-        font-size: 0.85rem;
-        margin-bottom: 4px;
-      }
-
-      .mgk-yt-subtitle {
-        font-size: 0.75rem;
-        color: rgba(255, 255, 255, 0.6);
-      }
-
-      .mgk-yt-iframe-container {
-        position: relative;
-        background: rgba(0, 0, 0, 0.3);
-        padding: 8px;
-      }
-
-      .mgk-yt-iframe-container iframe {
-        width: 100%;
-        height: 250px;
-        border: none;
-        border-radius: 8px;
-      }
-
-      .mgk-yt-close {
-        position: absolute;
-        top: 12px;
-        right: 12px;
-        width: 30px;
-        height: 30px;
-        background: rgba(0, 0, 0, 0.8);
-        color: white;
-        border: none;
-        border-radius: 50%;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        z-index: 10;
-        transition: all 0.2s ease;
-      }
-
-      .mgk-yt-close:hover {
-        background: rgba(239, 68, 68, 0.9);
-        transform: scale(1.1);
-      }
-
-      .mgk-yt-loading {
-        padding: 40px;
-        text-align: center;
-        color: rgba(255, 255, 255, 0.7);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 12px;
-        font-size: 0.85rem;
-      }
-
-      .mgk-yt-spinner {
-        width: 24px;
-        height: 24px;
-        border: 2px solid rgba(255, 255, 255, 0.1);
-        border-top: 2px solid #4f46e5;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-      }
-
-      .mgk-link-preview {
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 12px;
-        padding: 12px;
-        margin: 8px 0;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        display: flex;
-        gap: 12px;
-        align-items: center;
-        backdrop-filter: blur(10px);
-      }
-
-      .mgk-link-preview:hover {
-        background: rgba(255, 255, 255, 0.1);
-        transform: translateY(-1px);
-        border-color: rgba(255, 255, 255, 0.2);
-      }
-
-      .mgk-link-preview-icon {
-        width: 36px;
-        height: 36px;
-        background: linear-gradient(135deg, #4f46e5, #06b6d4);
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: white;
-        font-weight: 600;
-        font-size: 0.8rem;
-        flex-shrink: 0;
-      }
-
-      .mgk-link-preview-content {
-        flex: 1;
-        min-width: 0;
-      }
-
-      .mgk-link-preview-title {
-        font-weight: 500;
-        font-size: 0.85rem;
-        color: rgba(255, 255, 255, 0.9);
-        margin-bottom: 2px;
-      }
-
-      .mgk-link-preview-url {
-        font-size: 0.7rem;
-        color: rgba(255, 255, 255, 0.5);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      /* Input Area Styles */
-      .mgk-chat-input-area {
-        padding: 16px;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-        display: flex;
-        gap: 12px;
-        align-items: flex-end;
-        background: rgba(255, 255, 255, 0.03);
-        backdrop-filter: blur(15px);
-      }
-
-      .mgk-chat-input {
-        flex: 1;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        color: white;
-        padding: 12px 16px;
-        border-radius: 24px;
-        resize: none;
-        min-height: 20px;
-        max-height: 100px;
-        font-size: 0.85rem;
-        font-family: inherit;
-        backdrop-filter: blur(10px);
-        transition: all 0.2s ease;
-      }
-
-      .mgk-chat-input:focus {
-        outline: none;
-        border-color: rgba(79, 70, 229, 0.4);
-        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-        background: rgba(255, 255, 255, 0.1);
-      }
-
-      .mgk-chat-input::placeholder {
-        color: rgba(255, 255, 255, 0.4);
-      }
-
-      .mgk-chat-send {
-        background: linear-gradient(135deg, #4f46e5, #06b6d4);
-        border: none;
-        color: white;
-        padding: 12px 18px;
-        border-radius: 24px;
-        cursor: pointer;
-        font-weight: 500;
-        font-size: 0.85rem;
-        transition: all 0.2s ease;
-        min-width: 60px;
-        backdrop-filter: blur(10px);
-      }
-
-      .mgk-chat-send:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 20px rgba(79, 70, 229, 0.3);
-      }
-
-      .mgk-chat-send:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-        transform: none;
-      }
-
-      /* API Key Setup */
-      .mgk-api-key-setup {
-        padding: 24px 16px;
-        text-align: center;
-        color: rgba(255, 255, 255, 0.8);
-        background: rgba(255, 255, 255, 0.04);
-        border-radius: 12px;
-        margin: 16px;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        backdrop-filter: blur(15px);
-      }
-
-      .mgk-api-key-input {
-        width: 100%;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        color: white;
-        padding: 12px 16px;
-        border-radius: 10px;
-        margin: 12px 0;
-        font-size: 0.85rem;
-        backdrop-filter: blur(10px);
-        transition: all 0.2s ease;
-        box-sizing: border-box;
-      }
-
-      .mgk-api-key-input:focus {
-        outline: none;
-        border-color: rgba(79, 70, 229, 0.5);
-        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-        background: rgba(255, 255, 255, 0.12);
-      }
-
-      /* Other UI Elements */
-      .mgk-resize-handle {
-        position: absolute;
-        bottom: 0;
-        right: 0;
-        width: 20px;
-        height: 20px;
-        cursor: se-resize;
-        background: linear-gradient(135deg, rgba(79, 70, 229, 0.2), rgba(6, 182, 212, 0.2));
-        border-radius: 20px 0 20px 0;
-        opacity: 0.6;
-        transition: opacity 0.2s ease;
-      }
-
-      .mgk-resize-handle:hover {
-        opacity: 1;
-      }
-
-      .mgk-quick-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin: 12px 0;
-      }
-
-      .mgk-quick-action {
-        background: rgba(79, 70, 229, 0.12);
-        border: 1px solid rgba(79, 70, 229, 0.25);
-        color: rgba(255, 255, 255, 0.9);
-        padding: 8px 14px;
-        border-radius: 20px;
-        font-size: 0.75rem;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        backdrop-filter: blur(10px);
-      }
-
-      .mgk-quick-action:hover {
-        background: rgba(79, 70, 229, 0.2);
-        transform: translateY(-1px);
-        border-color: rgba(79, 70, 229, 0.4);
-      }
-
-      .mgk-loading {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        color: rgba(255, 255, 255, 0.6);
-        font-size: 0.8rem;
-      }
-
-      .mgk-loading::after {
-        content: '';
-        width: 16px;
-        height: 16px;
-        border: 2px solid rgba(255, 255, 255, 0.1);
-        border-top: 2px solid #4f46e5;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-      }
-
-      @keyframes spin {
-        to { transform: rotate(360deg); }
-      }
-
-      @keyframes slideInMessage {
-        from {
-          opacity: 0;
-          transform: translateY(10px) scale(0.98);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0) scale(1);
-        }
-      }
-    `;
-
-    document.head.appendChild(styles);
-  },
-
-  createChatWindow: () => {
-    if (document.getElementById(CONFIG.CHAT_MODAL_ID)) return;
-
-    const chatModal = document.createElement("div");
-    chatModal.id = CONFIG.CHAT_MODAL_ID;
-    chatModal.className = "mgk-chat-modal";
-
-    chatModal.innerHTML = `
-      <div class="mgk-chat-header" id="mgkChatHeader">
-        <div class="mgk-chat-title">MigakuGPT</div>
-        <div class="mgk-chat-controls">
-          <button class="mgk-chat-btn" id="mgkChatClear">Clear</button>
-          <button class="mgk-chat-btn" id="mgkChatClose">×</button>
-        </div>
-      </div>
-
-      <div class="mgk-chat-messages" id="mgkChatMessages">
-        <div id="mgkApiKeySetup" class="mgk-api-key-setup">
-          <p>Enter your OpenAI API key to use MigakuGPT:</p>
-          <input type="password" class="mgk-api-key-input" id="mgkApiKeyInput" placeholder="sk-proj-...">
-          <br>
-          <button class="mgk-chat-btn" id="mgkSaveApiKey" style="margin-top: 12px;">Save API Key</button>
-          <p style="font-size: 0.75rem; margin-top: 12px; opacity: 0.7;">
-            Stored locally only. Get one at <a href="https://platform.openai.com/api-keys" target="_blank" style="color: #4f46e5;">OpenAI Platform</a>
-          </p>
-        </div>
-      </div>
-
-      <div class="mgk-chat-input-area" id="mgkChatInputArea" style="display: none;">
-        <textarea class="mgk-chat-input" id="mgkChatInput" placeholder="Ask about learning progress, find videos, or get study help..." rows="1"></textarea>
-        <button class="mgk-chat-send" id="mgkChatSend">Send</button>
-      </div>
-
-      <div class="mgk-resize-handle" id="mgkResizeHandle"></div>
-    `;
-
-    document.body.appendChild(chatModal);
-    MigakuGPT.setupEventListeners();
-    MigakuGPT.checkApiKey();
-  },
-
-  setupEventListeners: () => {
-    const chatModal = Utils.safeGetElement(CONFIG.CHAT_MODAL_ID);
-    const header = Utils.safeGetElement("mgkChatHeader");
-    const resizeHandle = Utils.safeGetElement("mgkResizeHandle");
-
-    Utils.safeAddListener(header, "mousedown", (e) => {
-      if (e.target.closest(".mgk-chat-controls")) return;
-
-      MigakuGPT.currentDragData = {
-        isDragging: true,
-        startX: e.clientX,
-        startY: e.clientY,
-        initialX: chatModal.offsetLeft,
-        initialY: chatModal.offsetTop,
-      };
-
-      header.style.cursor = "grabbing";
-      chatModal.style.transition = "none";
-      e.preventDefault();
-    });
-
-    Utils.safeAddListener(document, "mousemove", (e) => {
-      if (
-        !MigakuGPT.currentDragData?.isDragging &&
-        !MigakuGPT.currentResizeData?.isResizing
-      )
-        return;
-
-      if (MigakuGPT.currentDragData?.isDragging) {
-        const deltaX = e.clientX - MigakuGPT.currentDragData.startX;
-        const deltaY = e.clientY - MigakuGPT.currentDragData.startY;
-
-        const newX = Math.max(
-          0,
-          Math.min(
-            window.innerWidth - chatModal.offsetWidth,
-            MigakuGPT.currentDragData.initialX + deltaX
-          )
-        );
-        const newY = Math.max(
-          0,
-          Math.min(
-            window.innerHeight - chatModal.offsetHeight,
-            MigakuGPT.currentDragData.initialY + deltaY
-          )
-        );
-
-        chatModal.style.left = `${newX}px`;
-        chatModal.style.top = `${newY}px`;
-        chatModal.style.right = "auto";
-        chatModal.style.bottom = "auto";
-      }
-
-      if (MigakuGPT.currentResizeData?.isResizing) {
-        const deltaX = e.clientX - MigakuGPT.currentResizeData.startX;
-        const deltaY = e.clientY - MigakuGPT.currentResizeData.startY;
-
-        const newWidth = Math.max(
-          320,
-          MigakuGPT.currentResizeData.initialWidth + deltaX
-        );
-        const newHeight = Math.max(
-          400,
-          MigakuGPT.currentResizeData.initialHeight + deltaY
-        );
-
-        chatModal.style.width = `${newWidth}px`;
-        chatModal.style.height = `${newHeight}px`;
-      }
-
-      e.preventDefault();
-    });
-
-    Utils.safeAddListener(document, "mouseup", () => {
-      if (MigakuGPT.currentDragData?.isDragging) {
-        MigakuGPT.currentDragData = null;
-        header.style.cursor = "move";
-        chatModal.style.transition = "all 0.3s cubic-bezier(0.4, 0.0, 0.2, 1)";
-      }
-      if (MigakuGPT.currentResizeData?.isResizing) {
-        MigakuGPT.currentResizeData = null;
-      }
-    });
-
-    Utils.safeAddListener(resizeHandle, "mousedown", (e) => {
-      MigakuGPT.currentResizeData = {
-        isResizing: true,
-        startX: e.clientX,
-        startY: e.clientY,
-        initialWidth: chatModal.offsetWidth,
-        initialHeight: chatModal.offsetHeight,
-      };
-
-      chatModal.style.transition = "none";
-      e.preventDefault();
-      e.stopPropagation();
-    });
-
-    Utils.safeAddListener(
-      Utils.safeGetElement("mgkChatClose"),
-      "click",
-      MigakuGPT.close
-    );
-    Utils.safeAddListener(
-      Utils.safeGetElement("mgkChatClear"),
-      "click",
-      MigakuGPT.clearChat
-    );
-    Utils.safeAddListener(
-      Utils.safeGetElement("mgkSaveApiKey"),
-      "click",
-      MigakuGPT.saveApiKey
-    );
-    Utils.safeAddListener(
-      Utils.safeGetElement("mgkChatSend"),
-      "click",
-      MigakuGPT.sendMessage
-    );
-
-    const chatInput = Utils.safeGetElement("mgkChatInput");
-    Utils.safeAddListener(chatInput, "keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        MigakuGPT.sendMessage();
-      }
-    });
-
-    Utils.safeAddListener(chatInput, "input", (e) => {
-      e.target.style.height = "auto";
-      e.target.style.height = Math.min(e.target.scrollHeight, 100) + "px";
-    });
-  },
-
-  checkApiKey: () => {
-    const apiKey = Storage.loadApiKey();
-    if (apiKey) {
-      Utils.safeGetElement("mgkApiKeySetup").style.display = "none";
-      Utils.safeGetElement("mgkChatInputArea").style.display = "flex";
-      MigakuGPT.initializeChat();
-    }
-  },
-
-  saveApiKey: () => {
-    const input = Utils.safeGetElement("mgkApiKeyInput");
-    const apiKey = input.value.trim();
-
-    if (!apiKey.startsWith("sk-")) {
-      alert("Please enter a valid OpenAI API key (starts with 'sk-')");
-      return;
-    }
-
-    Storage.saveApiKey(apiKey);
-    MigakuGPT.checkApiKey();
-  },
-
-  initializeChat: () => {
-    const messagesContainer = Utils.safeGetElement("mgkChatMessages");
-    messagesContainer.innerHTML = `
-      <div class="mgk-chat-message assistant">
-        <h3>Welcome to MigakuGPT!</h3>
-
-        I'm your AI learning assistant with access to your Migaku data. I can help with:
-
-        <h4>Learning Analytics</h4>
-        • Analyze deck progress and performance
-        • Track vocabulary acquisition rates
-        • Identify learning patterns
-
-        <h4>Study Strategies</h4>
-        • Custom study schedules
-        • Memory optimization techniques
-        • Targeted practice recommendations
-
-        <h4>Video Resources</h4>
-        • Find relevant learning videos
-        • Grammar explanations
-        • Pronunciation guides
-
-        <h4>Migaku Optimization</h4>
-        • Export strategies
-        • Deck organization advice
-        • Troubleshooting help
-
-        <div class="mgk-quick-actions">
-          <span class="mgk-quick-action" data-message="Show my learning stats">My Stats</span>
-          <span class="mgk-quick-action" data-message="What should I study today?">Study Plan</span>
-          <span class="mgk-quick-action" data-message="Find grammar videos for beginners">Grammar Videos</span>
-        </div>
-      </div>
-    `;
-
-    messagesContainer
-      .querySelectorAll(".mgk-quick-action")
-      .forEach((button) => {
-        Utils.safeAddListener(button, "click", () => {
-          const message = button.getAttribute("data-message");
-          if (message) {
-            MigakuGPT.quickMessage(message);
-          }
-        });
-      });
-
-    MigakuGPT.chatHistory = [];
-  },
-
-  open: () => {
-    const chatModal = Utils.safeGetElement(CONFIG.CHAT_MODAL_ID);
-    if (chatModal) {
-      chatModal.style.display = "flex";
-      MigakuGPT.isOpen = true;
-
-      const input = Utils.safeGetElement("mgkChatInput");
-      if (input) setTimeout(() => input.focus(), 150);
-    }
-  },
-
-  close: () => {
-    const chatModal = Utils.safeGetElement(CONFIG.CHAT_MODAL_ID);
-    if (chatModal) {
-      chatModal.style.display = "none";
-      MigakuGPT.isOpen = false;
-    }
-  },
-
-  clearChat: () => {
-    MigakuGPT.chatHistory = [];
-    MigakuGPT.initializeChat();
-  },
-
-  addMessage: (content, isUser = false) => {
-    const messagesContainer = Utils.safeGetElement("mgkChatMessages");
-    const messageDiv = document.createElement("div");
-    messageDiv.className = `mgk-chat-message ${isUser ? "user" : "assistant"}`;
-
-    // simple markdown parsing
-    content = content.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-    content = content.replace(/\*(.*?)\*/g, "<em>$1</em>");
-    content = content.replace(
-      /`(.*?)`/g,
-      '<code style="background:rgba(255,255,255,0.1);padding:2px 6px;border-radius:4px;font-size:0.8rem;">$1</code>'
-    );
-    content = content.replace(/^### (.*$)/gm, "<h4>$1</h4>");
-    content = content.replace(/^## (.*$)/gm, "<h3>$1</h3>");
-    content = content.replace(/^- (.*$)/gm, "• $1");
-
-    messageDiv.innerHTML = content;
-
-    if (!isUser) {
-      MigakuGPT.replaceYouTubeLinks(messageDiv);
-    }
-
-    messagesContainer.appendChild(messageDiv);
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
-  },
-
-  formatMessage: (content) => {
-    content = content.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-    content = content.replace(/\*(.*?)\*/g, "<em>$1</em>");
-    content = content.replace(
-      /`(.*?)`/g,
-      '<code style="background:rgba(255,255,255,0.1);padding:2px 6px;border-radius:4px;font-size:0.8rem;">$1</code>'
-    );
-    content = content.replace(/^### (.*$)/gm, "<h4>$1</h4>");
-    content = content.replace(/^## (.*$)/gm, "<h3>$1</h3>");
-    content = content.replace(/^- (.*$)/gm, "• $1");
-    content = MigakuGPT.processVideoLinks(content);
-    content = MigakuGPT.processLinkPreviews(content);
-
-    return content;
-  },
-  replaceYouTubeLinks: (container) => {
-    // regex for youtube URLs - supports youtube.com, youtu.be, mobile, embed formats
-    const youtubeRegex =
-      /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|v\/)|youtu\.be\/|m\.youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/g;
-
-    const walker = document.createTreeWalker(
-      container,
-      NodeFilter.SHOW_TEXT,
-      null,
-      false
-    );
-
-    const textNodes = [];
-    let node;
-    while ((node = walker.nextNode())) {
-      textNodes.push(node);
-    }
-
-    textNodes.forEach((textNode) => {
-      const text = textNode.textContent;
-      const matches = [...text.matchAll(youtubeRegex)];
-
-      if (matches.length > 0) {
-        const fragment = document.createDocumentFragment();
-        let lastIndex = 0;
-
-        matches.forEach((match) => {
-          const [fullMatch, videoId] = match;
-          const matchStart = match.index;
-
-          if (matchStart > lastIndex) {
-            fragment.appendChild(
-              document.createTextNode(text.slice(lastIndex, matchStart))
-            );
-          }
-
-          const videoElement = MigakuGPT.createVideoElement(videoId);
-          fragment.appendChild(videoElement);
-
-          lastIndex = matchStart + fullMatch.length;
-        });
-
-        if (lastIndex < text.length) {
-          fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
-        }
-
-        textNode.parentNode.replaceChild(fragment, textNode);
-      }
-    });
-  },
-  createVideoElement: (videoId) => {
-    const container = document.createElement("div");
-    container.className = "yt-video-card";
-    container.style.cssText = `
-            background: linear-gradient(135deg, rgba(79, 70, 229, 0.15), rgba(168, 85, 247, 0.15));
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 12px;
-            overflow: hidden;
-            margin: 12px 0;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            backdrop-filter: blur(10px);
-        `;
-
-    const preview = document.createElement("div");
-    preview.style.cssText = `
-            position: relative;
-            height: 180px;
-            background: rgba(0, 0, 0, 0.2);
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        `;
-
-    const img = document.createElement("img");
-    img.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
-    img.style.cssText = `
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transition: transform 0.3s ease;
-        `;
-    img.onerror = () => {
-      img.style.display = "none";
-      preview.innerHTML =
-        '<div style="color: rgba(255,255,255,0.6); font-size: 3rem;">📺</div>';
-    };
-
-    const overlay = document.createElement("div");
-    overlay.style.cssText = `
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.4);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        `;
-
-    const playBtn = document.createElement("div");
-    playBtn.innerHTML = ">";
-    playBtn.style.cssText = `
-            width: 60px;
-            height: 60px;
-            background: rgba(255, 255, 255, 0.9);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 20px;
-            color: #4f46e5;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-            transition: all 0.3s ease;
-        `;
-
-    const info = document.createElement("div");
-    info.style.cssText = `
-            padding: 12px 16px;
-            background: rgba(255, 255, 255, 0.05);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        `;
-
-    const title = document.createElement("span");
-    title.textContent = "YouTube Video";
-    title.style.cssText = `
-            font-weight: 500;
-            color: rgba(255, 255, 255, 0.9);
-            font-size: 0.85rem;
-        `;
-
-    const subtitle = document.createElement("span");
-    subtitle.textContent = "Click to watch";
-    subtitle.style.cssText = `
-            font-size: 0.75rem;
-            color: rgba(255, 255, 255, 0.6);
-        `;
-
-    overlay.appendChild(playBtn);
-    preview.appendChild(img);
-    preview.appendChild(overlay);
-    info.appendChild(title);
-    info.appendChild(subtitle);
-    container.appendChild(preview);
-    container.appendChild(info);
-
-    container.addEventListener("mouseenter", () => {
-      container.style.transform = "translateY(-2px)";
-      container.style.boxShadow = "0 8px 25px rgba(79, 70, 229, 0.2)";
-      overlay.style.opacity = "1";
-      if (img.style.display !== "none") {
-        img.style.transform = "scale(1.05)";
-      }
-      playBtn.style.background = "linear-gradient(135deg, #4f46e5, #a855f7)";
-      playBtn.style.color = "white";
-    });
-
-    container.addEventListener("mouseleave", () => {
-      container.style.transform = "";
-      container.style.boxShadow = "";
-      overlay.style.opacity = "0";
-      if (img.style.display !== "none") {
-        img.style.transform = "";
-      }
-      playBtn.style.background = "rgba(255, 255, 255, 0.9)";
-      playBtn.style.color = "#4f46e5";
-    });
-
-    container.addEventListener("click", () => {
-      window.open(`https://www.youtube.com/watch?v=${videoId}`, "_blank");
-    });
-
-    return container;
-  },
-  processVideoLinks: (content) => {
-    const youtubeRegex =
-      /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|v\/)|youtu\.be\/|m\.youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/g;
-
-    return content.replace(youtubeRegex, (match, videoId) => {
-      if (!videoId || videoId.length !== 11) {
-        return `<a href="${match}" target="_blank">${match}</a>`;
-      }
-
-      return `<div class="video-card" data-video="${videoId}">
-      <div class="video-preview">
-        <img src="https://img.youtube.com/vi/${videoId}/maxresdefault.jpg"
-             onerror="this.src='https://img.youtube.com/vi/${videoId}/hqdefault.jpg'"
-             alt="Video preview">
-        <div class="play-overlay">
-          <svg viewBox="0 0 24 24" class="play-icon">
-            <path d="M8 5v14l11-7z" fill="currentColor"/>
-          </svg>
-        </div>
-      </div>
-      <div class="video-info">
-        <span class="video-label">YouTube Video</span>
-        <span class="video-action">Tap to watch</span>
-      </div>
-    </div>`;
-    });
-  },
-
-  processLinkPreviews: (content) => {
-    const urlRegex =
-      /https?:\/\/(?!(?:www\.)?(?:youtube\.com|youtu\.be))[^\s]+/gi;
-
-    return content.replace(urlRegex, (match) => {
-      let domain;
-      try {
-        domain = new URL(match).hostname.replace("www.", "");
-      } catch {
-        domain = "link";
-      }
-
-      const icon = domain.substring(0, 2).toUpperCase();
-      const title = domain.charAt(0).toUpperCase() + domain.slice(1);
-
-      return `
-        <div class="mgk-link-preview" onclick="window.open('${match}', '_blank', 'noopener,noreferrer')">
-          <div class="mgk-link-preview-icon">${icon}</div>
-          <div class="mgk-link-preview-content">
-            <div class="mgk-link-preview-title">${title}</div>
-            <div class="mgk-link-preview-url">${match}</div>
-          </div>
-        </div>
-      `;
-    });
-  },
-
-  attachVideoListeners: (messageDiv) => {
-    messageDiv.querySelectorAll(".video-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        const videoId = card.dataset.video;
-        if (!videoId) return;
-
-        const player = document.createElement("div");
-        player.className = "video-player";
-        player.innerHTML = `
-        <div class="player-header">
-          <span>YouTube Video</span>
-          <button class="close-btn">×</button>
-        </div>
-        <div class="player-content">
-          <iframe src="https://www.youtube.com/embed/${videoId}?autoplay=1"
-                  frameborder="0"
-                  allowfullscreen
-                  allow="autoplay; encrypted-media"></iframe>
-        </div>
-      `;
-
-        card.replaceWith(player);
-
-        player.querySelector(".close-btn").addEventListener("click", () => {
-          player.replaceWith(card);
-        });
-      });
-    });
-  },
-
-  createVideoElement: (videoId) => {
-    const container = document.createElement("div");
-    container.className = "yt-video-card";
-    container.style.cssText = `
-          background: linear-gradient(135deg, rgba(79, 70, 229, 0.15), rgba(168, 85, 247, 0.15));
-          border: 1px solid rgba(255, 255, 255, 0.2);
-          border-radius: 12px;
-          overflow: hidden;
-          margin: 12px 0;
-          cursor: pointer;
-          transition: all 0.3s ease;
-          backdrop-filter: blur(10px);
-      `;
-
-    const preview = document.createElement("div");
-    preview.style.cssText = `
-          position: relative;
-          height: 180px;
-          background: rgba(0, 0, 0, 0.2);
-          overflow: hidden;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-      `;
-
-    const img = document.createElement("img");
-    img.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
-    img.style.cssText = `
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          transition: transform 0.3s ease;
-      `;
-    img.onerror = () => {
-      img.style.display = "none";
-      preview.innerHTML =
-        '<div style="color: rgba(255,255,255,0.6); font-size: 3rem;">📺</div>';
-    };
-
-    const overlay = document.createElement("div");
-    overlay.style.cssText = `
-          position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(0, 0, 0, 0.4);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          opacity: 0;
-          transition: opacity 0.3s ease;
-      `;
-
-    const playBtn = document.createElement("div");
-    playBtn.innerHTML = ">";
-    playBtn.style.cssText = `
-          width: 60px;
-          height: 60px;
-          background: rgba(255, 255, 255, 0.9);
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 20px;
-          color: #4f46e5;
-          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-          transition: all 0.3s ease;
-      `;
-
-    const info = document.createElement("div");
-    info.style.cssText = `
-          padding: 12px 16px;
-          background: rgba(255, 255, 255, 0.05);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-      `;
-
-    const title = document.createElement("span");
-    title.textContent = "YouTube Video";
-    title.style.cssText = `
-          font-weight: 500;
-          color: rgba(255, 255, 255, 0.9);
-          font-size: 0.85rem;
-      `;
-
-    const subtitle = document.createElement("span");
-    subtitle.textContent = "Click to play";
-    subtitle.style.cssText = `
-          font-size: 0.75rem;
-          color: rgba(255, 255, 255, 0.6);
-      `;
-
-    overlay.appendChild(playBtn);
-    preview.appendChild(img);
-    preview.appendChild(overlay);
-    info.appendChild(title);
-    info.appendChild(subtitle);
-    container.appendChild(preview);
-    container.appendChild(info);
-
-    container.addEventListener("mouseenter", () => {
-      container.style.transform = "translateY(-2px)";
-      container.style.boxShadow = "0 8px 25px rgba(79, 70, 229, 0.2)";
-      overlay.style.opacity = "1";
-      if (img.style.display !== "none") {
-        img.style.transform = "scale(1.05)";
-      }
-      playBtn.style.background = "linear-gradient(135deg, #4f46e5, #a855f7)";
-      playBtn.style.color = "white";
-    });
-
-    container.addEventListener("mouseleave", () => {
-      container.style.transform = "";
-      container.style.boxShadow = "";
-      overlay.style.opacity = "0";
-      if (img.style.display !== "none") {
-        img.style.transform = "";
-      }
-      playBtn.style.background = "rgba(255, 255, 255, 0.9)";
-      playBtn.style.color = "#4f46e5";
-    });
-
-    container.addEventListener("click", () => {
-      MigakuGPT.expandVideo(container, videoId);
-    });
-
-    return container;
-  },
-
-  expandVideo: (container, videoId) => {
-    const player = document.createElement("div");
-    player.style.cssText = `
-          background: rgba(0, 0, 0, 0.9);
-          border-radius: 12px;
-          overflow: hidden;
-          margin: 12px 0;
-          border: 1px solid rgba(255, 255, 255, 0.1);
-      `;
-
-    const header = document.createElement("div");
-    header.style.cssText = `
-          padding: 12px 16px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          background: rgba(255, 255, 255, 0.05);
-          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      `;
-
-    const headerTitle = document.createElement("span");
-    headerTitle.textContent = "YouTube Video";
-    headerTitle.style.cssText = `
-          font-weight: 500;
-          color: rgba(255, 255, 255, 0.9);
-      `;
-
-    const closeBtn = document.createElement("button");
-    closeBtn.innerHTML = "×";
-    closeBtn.style.cssText = `
-          background: rgba(255, 255, 255, 0.1);
-          border: none;
-          color: white;
-          width: 28px;
-          height: 28px;
-          border-radius: 50%;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 16px;
-          transition: all 0.2s ease;
-      `;
-
-    closeBtn.addEventListener("mouseenter", () => {
-      closeBtn.style.background = "rgba(239, 68, 68, 0.8)";
-    });
-
-    closeBtn.addEventListener("mouseleave", () => {
-      closeBtn.style.background = "rgba(255, 255, 255, 0.1)";
-    });
-
-    closeBtn.addEventListener("click", () => {
-      player.replaceWith(container);
-    });
-
-    const content = document.createElement("div");
-    content.style.cssText = `
-          position: relative;
-          width: 100%;
-          height: 250px;
-      `;
-
-    const iframe = document.createElement("iframe");
-    iframe.src = `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1`;
-    iframe.style.cssText = `
-          position: absolute;
-          top: 0;
-          left: 0;
-          width: 100%;
-          height: 100%;
-          border: none;
-      `;
-
-    iframe.setAttribute("title", "YouTube video player");
-    iframe.setAttribute("frameborder", "0");
-    iframe.setAttribute("allowfullscreen", "");
-    iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-    iframe.setAttribute(
-      "allow",
-      "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-    );
-
-    content.appendChild(iframe);
-    header.appendChild(headerTitle);
-    header.appendChild(closeBtn);
-    player.appendChild(header);
-    player.appendChild(content);
-
-    container.replaceWith(player);
-  },
-
-  quickMessage: (message) => {
-    const input = Utils.safeGetElement("mgkChatInput");
-    if (!input) {
-      console.error("[MGK] Chat input not found");
-      return;
-    }
-
-    input.value = message;
-
-    try {
-      input.dispatchEvent(new Event("input"));
-    } catch (e) {
-      console.warn("[MGK] Failed to dispatch input event:", e);
-    }
-
-    MigakuGPT.sendMessage();
-  },
-
-  quickMessage: (message) => {
-    const input = Utils.safeGetElement("mgkChatInput");
-    if (!input) {
-      console.error("[MGK] Chat input not found");
-      return;
-    }
-
-    input.value = message;
-
-    try {
-      input.dispatchEvent(new Event("input"));
-    } catch (e) {
-      console.warn("[MGK] Failed to dispatch input event:", e);
-    }
-
-    MigakuGPT.sendMessage();
-  },
-
-  sendMessage: async () => {
-    const input = Utils.safeGetElement("mgkChatInput");
-    const sendBtn = Utils.safeGetElement("mgkChatSend");
-    const message = input?.value?.trim();
-
-    if (!message) return;
-
-    input.value = "";
-    input.style.height = "auto";
-    if (sendBtn) sendBtn.disabled = true;
-
-    MigakuGPT.addMessage(message, true);
-    MigakuGPT.chatHistory.push({ role: "user", content: message });
-
-    // show loading
-    const loadingDiv = document.createElement("div");
-    loadingDiv.className = "mgk-chat-message assistant mgk-loading";
-    loadingDiv.innerHTML = "Thinking...";
-    const messagesContainer = Utils.safeGetElement("mgkChatMessages");
-    if (messagesContainer) messagesContainer.appendChild(loadingDiv);
-
-    try {
-      const response = await MigakuGPT.callOpenAI(message);
-      if (loadingDiv.parentNode) loadingDiv.remove();
-      MigakuGPT.addMessage(response);
-      MigakuGPT.chatHistory.push({ role: "assistant", content: response });
-    } catch (error) {
-      if (loadingDiv.parentNode) loadingDiv.remove();
-      MigakuGPT.addMessage(
-        `Error: ${error.message}. Please check your API key.`
-      );
-    }
-
-    if (sendBtn) sendBtn.disabled = false;
-    if (input) input.focus();
-  },
-
-  callOpenAI: async (message) => {
-    const apiKey = Storage.loadApiKey();
-    const systemPrompt = await MigakuGPT.getSystemPrompt();
-
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...MigakuGPT.chatHistory.slice(-8), // keep last 8 for context otherwise token usage gets crazy
-          { role: "user", content: message },
-        ],
-        functions: [
-          {
-            name: "web_search",
-            description:
-              "Search the web for educational content, videos, and learning resources.",
-            parameters: {
-              type: "object",
-              properties: {
-                query: { type: "string", description: "Search query" },
-                max_results: {
-                  type: "integer",
-                  description: "Max number of results",
-                  default: 3,
-                },
-              },
-              required: ["query"],
-            },
-          },
-        ],
-        max_tokens: 1200,
-        temperature: 0.7,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(
-        `API Error ${response.status}: ${errorData.error?.message || "Unknown error"}`
-      );
-    }
-
-    const data = await response.json();
-    const choice = data.choices[0];
-
-    if (choice.message.function_call) {
-      const functionName = choice.message.function_call.name;
-      const functionArgs = JSON.parse(choice.message.function_call.arguments);
-
-      if (functionName === "web_search") {
-        const searchResults = await MigakuGPT.performWebSearch(
-          functionArgs.query,
-          functionArgs.max_results || 3
-        );
-
-        // send results back to gpt
-        const followUpResponse = await fetch(
-          "https://api.openai.com/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${apiKey}`,
-            },
-            body: JSON.stringify({
-              model: "gpt-4o-mini",
-              messages: [
-                { role: "system", content: systemPrompt },
-                ...MigakuGPT.chatHistory.slice(-8),
-                { role: "user", content: message },
-                {
-                  role: "assistant",
-                  content: null,
-                  function_call: choice.message.function_call,
-                },
-                {
-                  role: "function",
-                  name: "web_search",
-                  content: JSON.stringify(searchResults),
-                },
-              ],
-              max_tokens: 1200,
-              temperature: 0.7,
-            }),
-          }
-        );
-
-        if (!followUpResponse.ok) {
-          throw new Error(`Follow-up API Error ${followUpResponse.status}`);
-        }
-
-        const followUpData = await followUpResponse.json();
-        return followUpData.choices[0].message.content;
-      }
-    }
-
-    return choice.message.content;
-  },
-
-  performWebSearch: async (query, maxResults = 3) => {
-    try {
-      const response = await fetch(
-        "https://raw.githubusercontent.com/wa-ra-ki/Migaku-Exporter/main/japanese_videos_batch.json"
-      );
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const videoData = await response.json();
-      const searchTerms = query.toLowerCase().split(" ");
-      const matchedVideos = [];
-
-      // score each video based on search terms
-      for (const video of videoData) {
-        let score = 0;
-        const searchableText = [
-          video.title,
-          video.category,
-          video.notes,
-          ...(video.tags || []),
-        ]
-          .join(" ")
-          .toLowerCase();
-
-        for (const term of searchTerms) {
-          if (searchableText.includes(term)) {
-            score += 1;
-            if (video.title.toLowerCase().includes(term)) {
-              score += 2; // title matches are more relevant
-            }
-            if (video.category.toLowerCase().includes(term)) {
-              score += 1.5;
-            }
-            if (
-              video.tags &&
-              video.tags.some((tag) => tag.toLowerCase().includes(term))
-            ) {
-              score += 1;
-            }
-          }
-        }
-
-        if (score > 0) {
-          matchedVideos.push({
-            ...video,
-            relevanceScore: score,
-          });
-        }
-      }
-
-      const sortedVideos = matchedVideos
-        .sort((a, b) => b.relevanceScore - a.relevanceScore)
-        .slice(0, maxResults);
-
-      const results = sortedVideos.map((video) => ({
-        title: video.title,
-        snippet: video.notes || `${video.category} - Level: ${video.level}`,
-        url: video.url,
-        source: "Curated Japanese Learning Videos",
-        channel: video.category,
-        level: video.level,
-        tags: video.tags,
-      }));
-
-      return {
-        query: query,
-        results: results,
-        timestamp: new Date().toISOString(),
-        source: "japanese_videos_batch.json",
-      };
-    } catch (error) {
-      console.error("Failed to fetch video data:", error);
-      return MigakuGPT.getCuratedVideoSuggestions(query, maxResults);
-    }
-  },
-
-  getCuratedVideoSuggestions: (query, maxResults = 3) => {
-    // fallback videos if json fetch fails
-    const fallbackData = [
-      {
-        title: "Japanese Grammar Basics for Beginners",
-        snippet: "Complete guide to Japanese grammar fundamentals",
-        url: "https://www.youtube.com/watch?v=YOJa7bKjjgo",
-        source: "Fallback Suggestions",
-        channel: "Grammar Basics",
-        level: "beginner",
-        tags: ["grammar", "beginner"],
-      },
-      {
-        title: "Learn Japanese Hiragana in 1 Hour",
-        snippet: "Master all hiragana characters quickly",
-        url: "https://www.youtube.com/watch?v=6p9Il_j0zjc",
-        source: "Fallback Suggestions",
-        channel: "Writing System",
-        level: "beginner",
-        tags: ["hiragana", "writing"],
-      },
-      {
-        title: "Japanese Listening Practice for Beginners",
-        snippet: "Improve your listening skills with guided practice",
-        url: "https://www.youtube.com/watch?v=A1Y6BY6jLyM",
-        source: "Fallback Suggestions",
-        channel: "Listening Practice",
-        level: "beginner",
-        tags: ["listening", "practice"],
-      },
-    ];
-
-    const queryLower = query.toLowerCase();
-    let relevantVideos = [];
-
-    for (const video of fallbackData) {
-      const searchText = [
-        video.title,
-        video.snippet,
-        video.channel,
-        ...video.tags,
-      ]
-        .join(" ")
-        .toLowerCase();
-      if (
-        searchText.includes(queryLower) ||
-        queryLower.split(" ").some((term) => searchText.includes(term))
-      ) {
-        relevantVideos.push(video);
-      }
-    }
-
-    if (relevantVideos.length === 0) {
-      relevantVideos = fallbackData.slice(0, maxResults);
-    }
-
-    return {
-      query: query,
-      results: relevantVideos.slice(0, maxResults),
-      timestamp: new Date().toISOString(),
-      note: "Fallback curated videos (JSON fetch failed)",
-    };
-  },
-
-  getSystemPrompt: async () => {
-    let learningData = {};
-    let resourcesInfo = "";
-
-    try {
-      if (window._mgkSqlDbHandle) {
-        learningData = DatabaseOps.getUserLearningData(window._mgkSqlDbHandle);
-      }
-    } catch (error) {
-      Utils.log("Could not access learning data:", error);
-    }
-
-    if (MigakuGPT.approvedResources) {
-      resourcesInfo = `\n\nAPPROVED RESOURCES:\nI have access to curated Japanese learning videos from a regularly updated database. When users ask for videos or learning resources, I can search through categorized content including:
-- Grammar explanations (beginner to advanced)
-- Vocabulary building videos
-- Listening practice content
-- Pronunciation and pitch accent guides
-- JLPT preparation materials
-- Cultural immersion content
-
-The video database includes detailed categorization by skill level, topic, and learning objectives.`;
-    }
-
-    const userStats = MigakuGPT.generateUserStats(learningData);
-
-    return `You are MigakuGPT, an AI language learning assistant with access to the user's Migaku learning data and web search capabilities.
-
-USER'S LEARNING DATA:
-${userStats}
-
-CORE CAPABILITIES:
-- Analyze learning patterns and progress using actual user data
-- Provide personalized study recommendations
-- Search the web for educational content, videos, and learning resources
-- Find relevant YouTube videos for specific topics
-- Optimize Migaku workflows and troubleshoot issues
-- Track vocabulary acquisition and review performance
-
-WEB SEARCH USAGE:
-- Use the web_search function when users ask for videos, links, or current information
-- Search for educational content related to language learning
-- Find specific tutorials, grammar explanations, or pronunciation guides
-- Look up current language learning resources and tools
-
-VIDEO AND LINK RECOMMENDATIONS:
-When providing YouTube links or educational resources:
-- Always provide complete, working URLs
-- Use descriptive titles and explanations
-- Focus on educational content from reputable sources
-- Prioritize content that matches the user's learning level and language
-- When pasting links Format it like this do not add anything else, it should be exactly like this. DO NOT do [Watch here](link) just paste the link by itself:
-                     Video name | Video Author
-                     Video Link
-
-RESPONSE GUIDELINES:
-- Keep responses CONCISE (under 150 words typically)
-- Use bullet points and clear structure for multiple recommendations
-- Be direct and actionable, not verbose
-- When suggesting videos, provide full YouTube URLs that will embed properly
-- Base advice on their actual learning data when available
-- Focus on practical solutions over theory
-- Use web search when you need current information or specific resources
-
-CONVERSATION STYLE:
-- Supportive but realistic about challenges
-- Technical when needed but accessible
-- Prioritize long-term learning success
-- Acknowledge both strengths and improvement areas
-- Use search capabilities to provide up-to-date, relevant resources
-
-${resourcesInfo}
-
-Remember: Use the web_search function when users ask for videos, current information, or specific resources you don't have immediate knowledge of. Always provide working links and focus on educational content.`;
-  },
-
-  generateUserStats: (learningData) => {
-    if (
-      !learningData ||
-      !learningData.cards ||
-      learningData.cards.length === 0
-    ) {
-      return "No learning data available.";
-    }
-
-    const { decks, cards, wordLists } = learningData;
-    const totalDecks = decks.length;
-    const totalCards = cards.length;
-    const newCards = cards.filter((c) => c.reviewCount === 0).length;
-    const reviewCards = cards.filter((c) => c.interval > 1).length;
-
-    const languageStats = {};
-    decks.forEach((deck) => {
-      const lang = deck.lang || "Unknown";
-      if (!languageStats[lang]) languageStats[lang] = 0;
-      languageStats[lang] += cards.filter((c) => c.deckLang === lang).length;
-    });
-
-    const recentCards = cards.filter((c) => c.reviewCount > 0);
-    const avgSuccess =
-      recentCards.length > 0
-        ? (
-            (recentCards.reduce(
-              (sum, c) => sum + c.passCount / Math.max(c.reviewCount, 1),
-              0
-            ) /
-              recentCards.length) *
-            100
-          ).toFixed(1)
-        : 0;
-
-    return `STATS SUMMARY:
-📚 ${totalDecks} decks, ${totalCards} total cards
-📊 ${newCards} new, ${reviewCards} review cards
-🌍 Languages: ${Object.keys(languageStats).join(", ")}
-📈 Success rate: ${avgSuccess}%
-
-Use this data to provide personalized recommendations.`;
   },
 };
 
@@ -2988,7 +1199,7 @@ const MediaHandler = {
               t.startsWith("/") ||
               t.startsWith("r2://") ||
               /\.(jpe?g|png|gif|webp|svg|mp3|m4a|ogg|wav|aac|opus)(\?|$)/i.test(
-                t
+                t,
               )
             ) {
               addPath(t);
@@ -3161,7 +1372,7 @@ const MediaHandler = {
         // sha1 hash for filename
         var shaBuf = await crypto.subtle.digest(
           "SHA-1",
-          new TextEncoder().encode(path)
+          new TextEncoder().encode(path),
         );
         var shaHex =
           Array.from(new Uint8Array(shaBuf))
@@ -3173,7 +1384,7 @@ const MediaHandler = {
           Utils.setStatus(`${done}/${total} – from cache: ${path}`);
           Progress.set(
             (done / total) * 100,
-            `Downloading media – ${done}/${total}`
+            `Downloading media – ${done}/${total}`,
           );
           mediaMap.set(path, shaHex);
           continue;
@@ -3184,7 +1395,7 @@ const MediaHandler = {
         Utils.setStatus(`${done}/${total} – downloaded: ${path}`);
         Progress.set(
           (done / total) * 100,
-          `Downloading media – ${done}/${total}`
+          `Downloading media – ${done}/${total}`,
         );
 
         if (!blob) continue;
@@ -3207,7 +1418,7 @@ const MediaHandler = {
             var resized = await MediaProcessor.imageResizeToBlob(
               blob,
               settings.imageMaxDimension || 1024,
-              settings.imageQuality ?? 0.85
+              settings.imageQuality ?? 0.85,
             );
             if (resized) outBlob = resized;
           }
@@ -3248,7 +1459,7 @@ const ExportProcessor = {
     cardsByType,
     cardTypes,
     modelMapping,
-    settings
+    settings,
   ) {
     const mediaReverseMap = new Map();
     let nextMediaIndex = 0;
@@ -3264,7 +1475,7 @@ const ExportProcessor = {
 
       var shaBuf = await crypto.subtle.digest(
         "SHA-1",
-        new TextEncoder().encode(path)
+        new TextEncoder().encode(path),
       );
       var shaHex =
         Array.from(new Uint8Array(shaBuf))
@@ -3301,13 +1512,13 @@ const ExportProcessor = {
           card,
           ct,
           settings,
-          ensureMediaInZip
+          ensureMediaInZip,
         );
 
         var fieldsStr = finalFieldValues.join("\x1F");
         var shaBuf = await crypto.subtle.digest(
           "SHA-1",
-          new TextEncoder().encode(fieldsStr)
+          new TextEncoder().encode(fieldsStr),
         );
         var shaHex = Array.from(new Uint8Array(shaBuf))
           .map((b) => b.toString(16).padStart(2, "0"))
@@ -3329,7 +1540,7 @@ const ExportProcessor = {
               fieldsChecksum,
               0,
               "",
-            ]
+            ],
           );
         } catch (err) {
           console.error("Note insert failed:", err);
@@ -3365,12 +1576,12 @@ const ExportProcessor = {
           // Migaku stores due as days since Jan 1, 2020
           var migakuDueDays = card.due;
           var dueDate = new Date(
-            MIGAKU_EPOCH.getTime() + migakuDueDays * 24 * 60 * 60 * 1000
+            MIGAKU_EPOCH.getTime() + migakuDueDays * 24 * 60 * 60 * 1000,
           );
 
           // calculate days between now (at midnight) and the due date
           var daysFromNow = Math.round(
-            (dueDate.getTime() - NOW.getTime()) / (24 * 60 * 60 * 1000)
+            (dueDate.getTime() - NOW.getTime()) / (24 * 60 * 60 * 1000),
           );
           due = daysFromNow;
 
@@ -3378,12 +1589,12 @@ const ExportProcessor = {
           // Migaku stores lastReview as days since epoch
           if (card.lastReview && card.lastReview > 0) {
             var lastReviewDate = new Date(
-              MIGAKU_EPOCH.getTime() + card.lastReview * 24 * 60 * 60 * 1000
+              MIGAKU_EPOCH.getTime() + card.lastReview * 24 * 60 * 60 * 1000,
             );
             // Interval = days between last review and due date
             interval = Math.round(
               (dueDate.getTime() - lastReviewDate.getTime()) /
-                (24 * 60 * 60 * 1000)
+                (24 * 60 * 60 * 1000),
             );
           } else {
             // Fallback to Migaku's interval if no lastReview
@@ -3392,7 +1603,7 @@ const ExportProcessor = {
 
           if (processed < 3) {
             Utils.log(
-              `Card ${card.id}: migaku due=${migakuDueDays}, due date=${dueDate.toISOString()}, days from now=${daysFromNow}, lastReview=${card.lastReview}, calculated interval=${interval} days`
+              `Card ${card.id}: migaku due=${migakuDueDays}, due date=${dueDate.toISOString()}, days from now=${daysFromNow}, lastReview=${card.lastReview}, calculated interval=${interval} days`,
             );
           }
         }
@@ -3418,13 +1629,13 @@ const ExportProcessor = {
             0,
             0,
             "",
-          ]
+          ],
         );
 
         processed++;
         Progress.set(
           (processed / Math.max(1, totalCards)) * 100,
-          `Converting cards – ${processed}/${totalCards}`
+          `Converting cards – ${processed}/${totalCards}`,
         );
       }
     }
@@ -3450,7 +1661,7 @@ const ExportProcessor = {
     var allCards = [];
     for (const id of selectedIds) {
       allCards = allCards.concat(
-        DatabaseOps.listCardsForDeck(db, id).filter((x) => !x.del)
+        DatabaseOps.listCardsForDeck(db, id).filter((x) => !x.del),
       );
     }
 
@@ -3462,7 +1673,7 @@ const ExportProcessor = {
     }
 
     var usedCardTypes = Array.from(cardsByType.keys()).map((k) =>
-      cardTypes.get(k)
+      cardTypes.get(k),
     );
     if (DeckProtection.checkForbiddenContent(usedCardTypes)) {
       var msg = DeckProtection.getForbiddenMessage();
@@ -3475,7 +1686,7 @@ const ExportProcessor = {
         "Merged - " +
         selectedIds
           .map(
-            (id) => decks.find((d) => String(d.id) === String(id))?.name || id
+            (id) => decks.find((d) => String(d.id) === String(id))?.name || id,
           )
           .join(" + ");
 
@@ -3488,7 +1699,7 @@ const ExportProcessor = {
           mediaDb,
           cardsByType,
           cardTypes,
-          options
+          options,
         );
       }
 
@@ -3502,11 +1713,11 @@ const ExportProcessor = {
       try {
         const historyRows = DatabaseOps.runQueryToObjects(
           db,
-          "SELECT day FROM reviewHistory WHERE del = 0"
+          "SELECT day FROM reviewHistory WHERE del = 0",
         );
         historyRows.forEach((row) => reviewHistoryDays.add(row.day));
         Utils.log(
-          `Found ${reviewHistoryDays.size} days in reviewHistory table`
+          `Found ${reviewHistoryDays.size} days in reviewHistory table`,
         );
       } catch (e) {
         Utils.log(`No reviewHistory table or error:`, e);
@@ -3517,7 +1728,7 @@ const ExportProcessor = {
         (x) =>
           !x.del &&
           cardIds.has(x.cardId) &&
-          (reviewHistoryDays.size === 0 || reviewHistoryDays.has(x.day))
+          (reviewHistoryDays.size === 0 || reviewHistoryDays.has(x.day)),
       );
 
       // Debug: Log review counts by type
@@ -3535,20 +1746,20 @@ const ExportProcessor = {
       Utils.log(`=== REVIEW DEBUG INFO ===`);
       Utils.log(`Total review records: ${reviews.length}`);
       Utils.log(
-        `By type - New(0): ${reviewsByType[0]}, Fail(1): ${reviewsByType[1]}, Pass(2): ${reviewsByType[2]}`
+        `By type - New(0): ${reviewsByType[0]}, Fail(1): ${reviewsByType[1]}, Pass(2): ${reviewsByType[2]}`,
       );
 
       // Count unique cards per type across all days (matching Migaku's COUNT DISTINCT)
       const uniqueCardsByType = { 0: new Set(), 1: new Set(), 2: new Set() };
       reviews.forEach((r) =>
-        uniqueCardsByType[r.type].add(`${r.cardId}-${r.day}`)
+        uniqueCardsByType[r.type].add(`${r.cardId}-${r.day}`),
       );
       Utils.log(
-        `Unique card-day combinations - New(0): ${uniqueCardsByType[0].size}, Fail(1): ${uniqueCardsByType[1].size}, Pass(2): ${uniqueCardsByType[2].size}`
+        `Unique card-day combinations - New(0): ${uniqueCardsByType[0].size}, Fail(1): ${uniqueCardsByType[1].size}, Pass(2): ${uniqueCardsByType[2].size}`,
       );
       Utils.log(`^^^ This should match what Migaku shows! ^^^`);
       Utils.log(
-        `If Migaku shows exactly HALF these numbers, we'll just divide by 2.`
+        `If Migaku shows exactly HALF these numbers, we'll just divide by 2.`,
       );
 
       AnkiBuilder.fillRevlogTable(ankiDb, reviews);
@@ -3557,7 +1768,7 @@ const ExportProcessor = {
         ankiDb,
         usedCardTypes,
         mappings,
-        options.useTemplates
+        options.useTemplates,
       );
       await ExportProcessor.fillNotesAndCards(
         ankiDb,
@@ -3566,7 +1777,7 @@ const ExportProcessor = {
         cardsByType,
         cardTypes,
         modelMap,
-        options
+        options,
       );
 
       const exported = ankiDb.export();
@@ -3591,12 +1802,12 @@ const ExportProcessor = {
 
         Utils.setStatus(
           `Exporting (${i + 1}/${selectedIds.length}) – ${deckName} ...`,
-          "#f59e0b"
+          "#f59e0b",
         );
         Progress.show(`Preparing ${deckName}`, 0);
 
         var allCards = DatabaseOps.listCardsForDeck(db, id).filter(
-          (x) => !x.del
+          (x) => !x.del,
         );
         var cardsByTypeIndividual = new Map();
 
@@ -3606,7 +1817,7 @@ const ExportProcessor = {
           cardsByTypeIndividual.get(c.cardTypeId).push(c);
         }
         var individualCardTypes = Array.from(cardsByTypeIndividual.keys()).map(
-          (k) => cardTypes.get(k)
+          (k) => cardTypes.get(k),
         );
         if (DeckProtection.checkForbiddenContent(individualCardTypes)) {
           var msg = DeckProtection.getForbiddenMessage();
@@ -3620,7 +1831,7 @@ const ExportProcessor = {
             mediaDb,
             cardsByTypeIndividual,
             cardTypes,
-            options
+            options,
           );
         }
 
@@ -3634,7 +1845,7 @@ const ExportProcessor = {
         try {
           var historyRows = DatabaseOps.runQueryToObjects(
             db,
-            "SELECT day FROM reviewHistory WHERE del = 0"
+            "SELECT day FROM reviewHistory WHERE del = 0",
           );
           historyRows.forEach((row) => reviewHistoryDays.add(row.day));
         } catch (e) {
@@ -3646,7 +1857,7 @@ const ExportProcessor = {
           (x) =>
             !x.del &&
             cardIds.has(x.cardId) &&
-            (reviewHistoryDays.size === 0 || reviewHistoryDays.has(x.day))
+            (reviewHistoryDays.size === 0 || reviewHistoryDays.has(x.day)),
         );
         AnkiBuilder.fillRevlogTable(ankiDb, reviews);
 
@@ -3654,7 +1865,7 @@ const ExportProcessor = {
           ankiDb,
           individualCardTypes,
           mappings,
-          options.useTemplates
+          options.useTemplates,
         );
         await ExportProcessor.fillNotesAndCards(
           ankiDb,
@@ -3663,7 +1874,7 @@ const ExportProcessor = {
           cardsByTypeIndividual,
           cardTypes,
           modelMap,
-          options
+          options,
         );
 
         const exported = ankiDb.export();
@@ -3674,7 +1885,7 @@ const ExportProcessor = {
           if (meta && typeof meta.percent === "number") {
             Progress.set(
               meta.percent,
-              `Zipping – ${Math.round(meta.percent)}%`
+              `Zipping – ${Math.round(meta.percent)}%`,
             );
           }
         });
@@ -3683,11 +1894,11 @@ const ExportProcessor = {
         ExportProcessor.downloadBlob(blob, name);
         Utils.setStatus(
           `Exported (${i + 1}/${selectedIds.length}) – ${deckName}`,
-          "#10b981"
+          "#10b981",
         );
         Progress.set(
           ((i + 1) / selectedIds.length) * 100,
-          `Overall progress – ${i + 1}/${selectedIds.length} exported`
+          `Overall progress – ${i + 1}/${selectedIds.length} exported`,
         );
 
         await Utils.sleep(200);
@@ -3718,7 +1929,7 @@ const ExportProcessor = {
         Utils.log("No language specified, getting all word lists");
         wl = DatabaseOps.runQueryToObjects(
           db,
-          "SELECT dictForm, secondary, partOfSpeech, language, mod, serverMod, del, knownStatus, hasCard, tracked FROM WordList"
+          "SELECT dictForm, secondary, partOfSpeech, language, mod, serverMod, del, knownStatus, hasCard, tracked FROM WordList",
         );
       } else {
         wl = DatabaseOps.listWordListForLanguage(db, language);
@@ -3755,14 +1966,14 @@ const ExportProcessor = {
       }
 
       Utils.log(
-        `Wordlist counts - Unknown: ${unknown.length}, Ignored: ${ignored.length}, Learning: ${learning.length}, Known: ${known.length}, Tracked: ${tracked.length}`
+        `Wordlist counts - Unknown: ${unknown.length}, Ignored: ${ignored.length}, Learning: ${learning.length}, Known: ${known.length}, Tracked: ${tracked.length}`,
       );
 
       const q = (s) => `"${(s || "").replaceAll('"', '""')}"`;
       const toCsv = (arr) => {
         const header = "dictForm,secondary,hasCard";
         const rows = arr.map(
-          (x) => `${q(x.dictForm)},${q(x.secondary)},${x.hasCard}`
+          (x) => `${q(x.dictForm)},${q(x.secondary)},${x.hasCard}`,
         );
         return header + "\n" + rows.join("\n");
       };
@@ -3779,7 +1990,7 @@ const ExportProcessor = {
         if (meta && meta.percent) {
           Progress.set(
             meta.percent,
-            `Zipping wordlists – ${Math.round(meta.percent)}%`
+            `Zipping wordlists – ${Math.round(meta.percent)}%`,
           );
         }
       });
@@ -4727,7 +2938,7 @@ const UI = {
 
   injectExportIntoMemoryPlusMenu: () => {
     const actionSheet = document.querySelector(
-      ".UiPopover.-visible .UiActionSheet.-desktop"
+      ".UiPopover.-visible .UiActionSheet.-desktop",
     );
     if (!actionSheet) return false;
     if (actionSheet.querySelector("#mgkExportToAnkiAction")) return true;
@@ -4970,7 +3181,7 @@ const UI = {
     Utils.safeAddListener(
       Utils.safeGetElement("mgkCloseBtn"),
       "click",
-      UI.hideMainModal
+      UI.hideMainModal,
     );
     Utils.safeAddListener(backdrop, "click", (e) => {
       if (e.target === backdrop) UI.hideMainModal();
@@ -4991,7 +3202,7 @@ const UI = {
     Utils.safeAddListener(
       Utils.safeGetElement("mgkMediaPopupClose"),
       "click",
-      () => toggleMediaPopup(false)
+      () => toggleMediaPopup(false),
     );
 
     document.addEventListener("click", (e) => {
@@ -5082,7 +3293,7 @@ const UI = {
       "click",
       () => {
         MappingModal.open();
-      }
+      },
     );
   },
 
@@ -5294,7 +3505,7 @@ const UI = {
         if (!root) return;
         if (!root.contains(e.target)) toggleList(false);
       },
-      { capture: true }
+      { capture: true },
     );
 
     window.migakuDropdown = {
@@ -5346,7 +3557,7 @@ function handleRouteChange() {
   const isRootPath = path === "/" || path === "";
   const isMemoryRoute = path.toLowerCase().includes("memory");
   const hasHomePlusButton = !!document.querySelector(
-    "button.HomePlusButton__button, button[aria-label='ID:HomePlusButton.open']"
+    "button.HomePlusButton__button, button[aria-label='ID:HomePlusButton.open']",
   );
 
   if (isRootPath || isMemoryRoute || hasHomePlusButton) {
@@ -5491,7 +3702,7 @@ const TutorialManager = {
     // Position spotlight + keep it live as element resizes
     TutorialManager._updateSpotlight(el, pad);
     TutorialManager._resizeObserver = new ResizeObserver(() =>
-      TutorialManager._updateSpotlight(el, pad)
+      TutorialManager._updateSpotlight(el, pad),
     );
     TutorialManager._resizeObserver.observe(el);
     // Also poll with rAF for position changes (scroll / modal slide-in)
@@ -5636,7 +3847,7 @@ async function initializeMigakuExporter() {
     if (!raw) {
       Utils.setStatus(
         "Unable to open Migaku DB (srs). Make sure the site is loaded.",
-        "#ef4444"
+        "#ef4444",
       );
       return;
     }
@@ -5764,18 +3975,18 @@ async function initializeMigakuExporter() {
               Utils.safeGetElement("mgkConvertMedia")?.checked ?? false,
             enableImageConversion: true,
             imageMaxDimension: parseInt(
-              Utils.safeGetElement("mgkImageMaxDim")?.value || "1024"
+              Utils.safeGetElement("mgkImageMaxDim")?.value || "1024",
             ),
             imageQuality: parseFloat(
-              Utils.safeGetElement("mgkImageQuality")?.value || "0.85"
+              Utils.safeGetElement("mgkImageQuality")?.value || "0.85",
             ),
             enableAudioConversion: true,
             audioSampleRate: parseInt(
-              Utils.safeGetElement("mgkAudioSampleRate")?.value || "22050"
+              Utils.safeGetElement("mgkAudioSampleRate")?.value || "22050",
             ),
             maxMediaSizeBytes:
               (parseFloat(
-                Utils.safeGetElement("mgkMaxMediaSize")?.value || "10"
+                Utils.safeGetElement("mgkMaxMediaSize")?.value || "10",
               ) || 10) *
               1024 *
               1024,
@@ -5806,7 +4017,7 @@ async function initializeMigakuExporter() {
           useTemplates: opts.useTemplates,
           fileSizePreset:
             Utils.safeGetElement("mgkPresetMenu")?.querySelector(
-              ".mgk-preset-item.selected"
+              ".mgk-preset-item.selected",
             )?.dataset?.preset || "normal",
         });
 
@@ -5821,7 +4032,7 @@ async function initializeMigakuExporter() {
             ids,
             DatabaseOps.listDecks(globalSqlDbHandle),
             opts,
-            mappings
+            mappings,
           );
           Utils.setStatus("Exports completed successfully!", "#10b981");
         } catch (e) {
@@ -5829,7 +4040,7 @@ async function initializeMigakuExporter() {
           Utils.setStatus("Export failed – see console for details", "#ef4444");
         }
         Progress.hide();
-      }
+      },
     );
 
     Utils.safeAddListener(
@@ -5862,7 +4073,7 @@ async function initializeMigakuExporter() {
 
         Utils.setStatus("Exporting wordlists...", "#f59e0b");
         await ExportProcessor.exportWordlists(globalSqlDbHandle, useLang);
-      }
+      },
     );
 
     Utils.setStatus("Migaku Exporter loaded successfully!", "#10b981");
@@ -5872,7 +4083,7 @@ async function initializeMigakuExporter() {
     console.error("[MGK] Initialization failed:", error);
     Utils.setStatus(
       "Initialization failed - check console for details",
-      "#ef4444"
+      "#ef4444",
     );
   }
 }
@@ -5931,7 +4142,7 @@ window.migakuExporterV3 = {
       console.error("[MGK] Initialization failed:", err);
       Utils.setStatus(
         "Initialization failed - attempting recovery...",
-        "#ef4444"
+        "#ef4444",
       );
 
       // Try to recover by checking if UI exists and recreating if needed
@@ -5943,7 +4154,7 @@ window.migakuExporterV3 = {
             try {
               UI.createMainUI();
               Utils.log(
-                `[MGK] UI created by recovery (attempt ${recoveryAttempts})`
+                `[MGK] UI created by recovery (attempt ${recoveryAttempts})`,
               );
             } catch (e) {
               console.error("[MGK] UI creation failed during recovery", e);
@@ -5961,11 +4172,11 @@ window.migakuExporterV3 = {
 
         if (recoveryAttempts >= maxRecoveryAttempts) {
           console.warn(
-            `[MGK] Recovery abandoned after ${recoveryAttempts} attempts`
+            `[MGK] Recovery abandoned after ${recoveryAttempts} attempts`,
           );
           Utils.setStatus(
             "Recovery failed - try refreshing the page",
-            "#ef4444"
+            "#ef4444",
           );
           clearInterval(recoveryInterval);
         }
