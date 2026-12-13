@@ -23,12 +23,10 @@ const CONFIG = {
   MEDIA_STORE_NAME: "mediacache",
   FAB_ID: "mgkFab",
   MODAL_ID: "mgkExportUI",
-  CHAT_MODAL_ID: "mgkChatModal",
   MAPPING_MODAL_ID: "mgkMapModal",
   HIDDEN_SELECTION_ID: "mgkDeckSelectHidden",
   MAPPING_STORAGE_KEY: "migaku_to_anki_mappings",
   SETTINGS_STORAGE_KEY: "migaku_exporter_settings",
-  CHAT_API_KEY_STORAGE: "migaku_gpt_api_key",
 
   MIGAKU_FIELDS: [
     "Word",
@@ -178,14 +176,6 @@ const Storage = {
     } catch (e) {
       return {};
     }
-  },
-
-  saveApiKey: (key) => {
-    localStorage.setItem(CONFIG.CHAT_API_KEY_STORAGE, key);
-  },
-
-  loadApiKey: () => {
-    return localStorage.getItem(CONFIG.CHAT_API_KEY_STORAGE) || "";
   },
 };
 
@@ -459,41 +449,6 @@ const DatabaseOps = {
       map.set(r.id, r);
     }
     return map;
-  },
-
-  getUserLearningData(db) {
-    try {
-      var decks = DatabaseOps.listDecks(db);
-      var allCards = [];
-
-      for (const deck of decks.filter((d) => !d.del)) {
-        var cards = DatabaseOps.listCardsForDeck(db, deck.id);
-        allCards.push(
-          ...cards.map((card) => ({
-            ...card,
-            deckName: deck.name,
-            deckLang: deck.lang,
-          })),
-        );
-      }
-
-      var languages = [...new Set(decks.map((d) => d.lang).filter(Boolean))];
-      const wordLists = {};
-
-      for (const lang of languages) {
-        wordLists[lang] = DatabaseOps.listWordListForLanguage(db, lang);
-      }
-
-      return {
-        decks: decks.filter((d) => !d.del),
-        cards: allCards.filter((c) => !c.del),
-        wordLists,
-        cardTypes: Array.from(DatabaseOps.readCardTypes(db).values()),
-      };
-    } catch (error) {
-      console.error("Failed to get user learning data:", error);
-      return { decks: [], cards: [], wordLists: {}, cardTypes: [] };
-    }
   },
 };
 
