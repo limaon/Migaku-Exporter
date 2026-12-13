@@ -27,7 +27,6 @@ Original repository: https://github.com/SirOlaf/migaku-anki-exporter/
 - **Anki field mapping** - popup editor for customising exported field names.
 - **Built-in Anki model templates** for Migaku card types (with fallback).
 - **Progress bar + status display** for every export step.
-- **Wordlist export** - export known/learning/ignored words as CSV inside `.zip`.
 - **IndexedDB media cache** - prevents redundant downloads across exports.
 - **Background SQL.js pre-load** - WASM is fetched on page load so the modal opens instantly.
 - **Interactive tutorial** - step-by-step onboarding for new users.
@@ -53,7 +52,6 @@ Original repository: https://github.com/SirOlaf/migaku-anki-exporter/
 4. Choose options — simplified presets or switch to Advanced mode.
 5. Click **Export selected decks**.
    - One `.apkg` per deck, or enable **Merge decks** for a single combined file.
-6. (Optional) Click **Export wordlists** to download known/learning words as CSVs in a `.zip`.
 
 ---
 

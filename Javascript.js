@@ -415,14 +415,6 @@ const DatabaseOps = {
     );
   },
 
-  listWordListForLanguage(db, lang) {
-    return DatabaseOps.runQueryToObjects(
-      db,
-      "SELECT dictForm, secondary, partOfSpeech, language, mod, serverMod, del, knownStatus, hasCard, tracked FROM WordList WHERE language=?",
-      [lang],
-    );
-  },
-
   readCardTypes(db) {
     var rows = DatabaseOps.runQueryToObjects(
       db,
@@ -1873,92 +1865,6 @@ const ExportProcessor = {
     a.remove();
     URL.revokeObjectURL(url);
   },
-
-  async exportWordlists(db, language) {
-    try {
-      Utils.setStatus("Preparing wordlists...");
-
-      // If no language specified, get all word lists
-      let wl;
-      if (!language) {
-        Utils.log("No language specified, getting all word lists");
-        wl = DatabaseOps.runQueryToObjects(
-          db,
-          "SELECT dictForm, secondary, partOfSpeech, language, mod, serverMod, del, knownStatus, hasCard, tracked FROM WordList",
-        );
-      } else {
-        wl = DatabaseOps.listWordListForLanguage(db, language);
-      }
-
-      Utils.log(`Found ${wl.length} words in wordlist`);
-
-      const unknown = [],
-        ignored = [],
-        learning = [],
-        known = [],
-        tracked = [];
-
-      for (const w of wl) {
-        if (w.del) continue;
-        switch (w.knownStatus) {
-          case "UNKNOWN":
-            unknown.push(w);
-            break;
-          case "IGNORED":
-            ignored.push(w);
-            break;
-          case "LEARNING":
-            learning.push(w);
-            break;
-          case "KNOWN":
-            known.push(w);
-            break;
-          default:
-            console.log("unknown status", w.knownStatus);
-            break;
-        }
-        if (w.tracked) tracked.push(w);
-      }
-
-      Utils.log(
-        `Wordlist counts - Unknown: ${unknown.length}, Ignored: ${ignored.length}, Learning: ${learning.length}, Known: ${known.length}, Tracked: ${tracked.length}`,
-      );
-
-      const q = (s) => `"${(s || "").replaceAll('"', '""')}"`;
-      const toCsv = (arr) => {
-        const header = "dictForm,secondary,hasCard";
-        const rows = arr.map(
-          (x) => `${q(x.dictForm)},${q(x.secondary)},${x.hasCard}`,
-        );
-        return header + "\n" + rows.join("\n");
-      };
-
-      const zip = new JSZip();
-      zip.file("unknown.csv", toCsv(unknown));
-      zip.file("ignored.csv", toCsv(ignored));
-      zip.file("learning.csv", toCsv(learning));
-      zip.file("known.csv", toCsv(known));
-      zip.file("tracked.csv", toCsv(tracked));
-
-      Progress.set(0, "Zipping wordlists...");
-      const blob = await zip.generateAsync({ type: "blob" }, (meta) => {
-        if (meta && meta.percent) {
-          Progress.set(
-            meta.percent,
-            `Zipping wordlists – ${Math.round(meta.percent)}%`,
-          );
-        }
-      });
-
-      ExportProcessor.downloadBlob(blob, "wordlists.zip");
-      Utils.setStatus("Wordlists exported", "#10b981");
-      Progress.hide();
-    } catch (e) {
-      console.error("wordlist failed", e);
-      Utils.setStatus("Wordlist export failed – see console", "#ef4444");
-      Progress.hide();
-    }
-  },
 };
 
 // UI setup - all the CSS and modal stuff
@@ -3123,7 +3029,6 @@ const UI = {
 
       <div class="UiAlertModal__footer">
           <input type="hidden" id="mgkDeckSelectHidden">
-          <button id="mgkExportWordlistBtn" class="UiButton -flat" type="button"><div class="UiButton__text"><span class="UiTypo UiTypo__buttonText">Export wordlists</span></div></button>
           <button id="mgkExportDeckBtn" class="UiButton -gradient" type="button"><div class="UiButton__text"><span class="UiTypo UiTypo__buttonText">Export selected decks</span></div></button>
       </div>
       </div>
@@ -3995,39 +3900,6 @@ async function initializeMigakuExporter() {
           Utils.setStatus("Export failed – see console for details", "#ef4444");
         }
         Progress.hide();
-      },
-    );
-
-    Utils.safeAddListener(
-      Utils.safeGetElement("mgkExportWordlistBtn"),
-      "click",
-      async () => {
-        // First check language filter dropdown
-        const languageFilterEl = Utils.safeGetElement("mgkLanguageFilter");
-        let useLang = languageFilterEl?.value || null;
-
-        // Fall back to passed lang parameter or Migaku's selected language
-        if (!useLang) {
-          useLang =
-            lang ||
-            document
-              .querySelector("main.MIGAKU-SRS")
-              ?.getAttribute?.("data-mgk-lang-selected") ||
-            null;
-        }
-
-        // If still no language, try to get it from the decks
-        if (!useLang && globalSqlDbHandle) {
-          const decks = DatabaseOps.listDecks(globalSqlDbHandle);
-          const activeDeck = decks.find((d) => !d.del && d.lang);
-          if (activeDeck) {
-            useLang = activeDeck.lang;
-            Utils.log(`Using language from deck: ${useLang}`);
-          }
-        }
-
-        Utils.setStatus("Exporting wordlists...", "#f59e0b");
-        await ExportProcessor.exportWordlists(globalSqlDbHandle, useLang);
       },
     );
 
